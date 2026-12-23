@@ -134,9 +134,10 @@ def _unpack(archive: Path, staging: Path) -> None:
 def _self_test(exe: Path) -> None:
     """La nouvelle version démarre-t-elle ? (sans fenêtre ni accès aux vrais réglages)"""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        command, folder = [str(exe), "--self-test"], exe.parent
+        env = _clean_env(folder) | {"LOCALAPPDATA": tmp}
         # Sécurité (B603) : exécutable dont l'empreinte vient d'être contrôlée, chemin complet
-        code = subprocess.run([str(exe), "--self-test"], env=_clean_env(exe.parent) | {"LOCALAPPDATA": tmp},  # nosec B603
-                              cwd=exe.parent.parent, timeout=180).returncode
+        code = subprocess.run(command, env=env, cwd=folder.parent, timeout=180).returncode  # nosec B603
     if code:
         raise ValueError(f"la nouvelle version ne démarre pas sur ce PC (code {code})")
 
@@ -172,8 +173,10 @@ def _clean_env(folder: Path) -> dict[str, str]:
 
 def _spawn(exe: Path, *args: str) -> None:
     # Dossier de travail : le parent, car Windows refuse de renommer le dossier de travail d'un programme
+    command, folder = [str(exe), *args], exe.parent
+    env = _clean_env(folder)
     # Sécurité (B603) : notre exécutable, chemin complet, arguments fixes
-    subprocess.Popen([str(exe), *args], cwd=exe.parent.parent, env=_clean_env(exe.parent))  # nosec B603
+    subprocess.Popen(command, cwd=folder.parent, env=env)  # nosec B603
 
 
 def hand_over(staging: Path) -> None:
