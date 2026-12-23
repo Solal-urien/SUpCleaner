@@ -60,7 +60,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v0.16.2; git push origin v0.16.2
+git tag v0.16.4; git push origin v0.16.4
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -202,6 +202,8 @@ et sa page dans `gui/`, sur le même modèle.
 | | Mise à jour de l'exécutable en un clic : empreinte contrôlée, nouvelle version essayée avant l'échange, retour arrière en cas d'échec | ✅ 0.16.0 |
 | | Exceptions de sécurité (bandit) placées exactement sur la ligne concernée | ✅ 0.16.1 |
 | | La fenêtre ne s'élargit plus quand « Annuler » apparaît ; bouton « Mettre à jour vers la version… » ; mesure de la couverture des tests ; rapport anonymisé et règles spéciales testés | ✅ 0.16.2 |
+| | Historique : espace libéré par outil et dans le temps ; réouverture plus robuste après une mise à jour | ✅ 0.16.3 |
+| | Test de mutation dans une copie temporaire : le projet n'est plus modifié pendant qu'il tourne | ✅ 0.16.4 |
 
 ## Sauvegardes et retours en arrière
 

@@ -223,6 +223,17 @@ def swap(staging: Path, target: Path, seconds: float = 30) -> None:
         raise
 
 
+def _reopen(exe: Path, flag: str, code: int) -> int:
+    """Rouvre SUpCleaner. On essaie directement, sans demander d'abord si le fichier existe : pendant un
+    contrôle antivirus, Windows peut répondre « non » pour un fichier bien présent."""
+    try:
+        _retry(lambda: _spawn(exe, flag))
+    except OSError as e:
+        log.error("SUpCleaner n'a pas pu être rouvert : %s", e)
+        return 1
+    return code
+
+
 def install(argv: list[str]) -> int:
     """Exécuté par la nouvelle version, depuis « SUpCleaner.nouveau »."""
     staging = app_folder()
@@ -243,12 +254,9 @@ def install(argv: list[str]) -> int:
         swap(staging, target)
     except (OSError, ValueError, shutil.Error) as e:
         log.error("Mise à jour impossible, ancienne version conservée : %s", e)
-        if not exe.exists():
-            _spawn(exe, FAILED)
-        return 1
+        return _reopen(exe, FAILED, 1)
     log.info("Mise à jour installée")
-    _spawn(exe, UPDATED)
-    return 0
+    return _reopen(exe, UPDATED, 0)
 
 
 def clean_up() -> None:

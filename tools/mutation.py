@@ -5,14 +5,15 @@
 
 cosmic-ray modifie le code un petit peu à la fois (un « mutant ») et relance les tests :
 un mutant « tué » a été détecté par les tests, un mutant « survivant » ne l'a pas été.
-Pendant l'exécution, le code source est modifié temporairement : ne pas lancer SUpCleaner
-ni modifier les fichiers du projet en même temps.
+Tout se passe dans une copie temporaire : le projet n'est jamais modifié, et on peut continuer
+à l'utiliser ou à installer une nouvelle version pendant ce temps.
 
 À l'écran : une ligne de progression et le résumé. Le détail des survivants (ligne et
 modification) est écrit dans mutation-report.md, à la racine du projet.
 """
 from __future__ import annotations
 
+import shutil
 import signal
 import subprocess  # nosec B404
 import sys
@@ -58,9 +59,14 @@ def venv_config(cfg: Path, python: str = PY) -> Path:
     return out
 
 
-def tomllib_module_path(cfg: Path) -> str:
-    import tomllib
-    return tomllib.loads(cfg.read_text(encoding="utf-8"))["cosmic-ray"]["module-path"]
+def copy_project(dest: Path, root: Path = ROOT) -> Path:
+    """Copie du code, des tests et des réglages : c'est elle que cosmic-ray modifie."""
+    for name in ("supcleaner", "tests", "tools"):
+        shutil.copytree(root / name, dest / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for f in root.iterdir():
+        if f.is_file():
+            shutil.copy2(f, dest / f.name)
+    return dest
 
 
 def _count_results(db: Path) -> int:
@@ -93,23 +99,21 @@ def _results(db: Path) -> list[tuple[str, int, str, str]]:
     return sorted(rows, key=lambda r: (r[1], r[0]))
 
 
-def run_one(cfg: Path) -> tuple[str, Counter, list[tuple[str, int, str, str]]]:
+def run_one(cfg: Path, project: Path) -> tuple[str, Counter, list[tuple[str, int, str, str]]]:
     module = cfg.stem.removeprefix("cosmic-ray").strip("-") or "uninstaller"
     db = Path(tempfile.gettempdir()) / f"supcleaner-{cfg.stem}.sqlite"
     db.unlink(missing_ok=True)
     conf = str(venv_config(cfg))
-    subprocess.run([PY, "-m", "cosmic_ray.cli", "init", conf, str(db)], cwd=ROOT,  # nosec B603
+    subprocess.run([PY, "-m", "cosmic_ray.cli", "init", conf, str(db)], cwd=project,  # nosec B603
                    check=True, capture_output=True)
     from cosmic_ray.work_db import WorkDB, use_db
     with use_db(str(db), WorkDB.Mode.open) as wdb:
         total = wdb.num_work_items
     print(f"\n=== {module} : {total} mutants", flush=True)
-    source = ROOT / tomllib_module_path(cfg)
-    backup = source.read_bytes()   # cosmic-ray modifie ce fichier : copie de secours
     start = time.monotonic()
     log = Path(tempfile.gettempdir()) / f"supcleaner-{cfg.stem}.log"
     with open(log, "w", encoding="utf-8") as out:
-        proc = subprocess.Popen([PY, "-m", "cosmic_ray.cli", "exec", conf, str(db)], cwd=ROOT,  # nosec B603
+        proc = subprocess.Popen([PY, "-m", "cosmic_ray.cli", "exec", conf, str(db)], cwd=project,  # nosec B603
                                 stdout=out, stderr=subprocess.STDOUT)
     try:
         while proc.poll() is None:
@@ -120,13 +124,9 @@ def run_one(cfg: Path) -> tuple[str, Counter, list[tuple[str, int, str, str]]]:
                 print(f"\r  {done}/{total} ({done / total:.0%}), reste environ {left / 60:.0f} min   ",
                       end="", flush=True)
     finally:
-        # Interruption (Ctrl+C) en plein milieu : sans cela, un mutant resterait dans le code.
-        if proc.poll() is None:
+        if proc.poll() is None:        # interruption (Ctrl+C)
             proc.kill()
             proc.wait()
-        if source.read_bytes() != backup:
-            source.write_bytes(backup)
-            print(f"\n  {source.name} restauré (il contenait encore un mutant)", flush=True)
     print()
     rows = _results(db)
     counts = Counter(r[2] for r in rows)
@@ -160,9 +160,11 @@ def main(argv: list[str]) -> int:
             print("Module inconnu. Disponibles : uninstaller, duplicates, updater")
             return 2
     try:
-        results = [run_one(c) for c in cfgs]
+        with tempfile.TemporaryDirectory(prefix="supcleaner-mutation-", ignore_cleanup_errors=True) as tmp:
+            project = copy_project(Path(tmp))
+            results = [run_one(c, project) for c in cfgs]
     except KeyboardInterrupt:
-        print("\nInterrompu. Le code source est dans son état d'origine.")
+        print("\nInterrompu. Le projet n'a pas été modifié.")
         return 1
     write_report(results)
     print(f"\nDétail des survivants : {REPORT.name}")

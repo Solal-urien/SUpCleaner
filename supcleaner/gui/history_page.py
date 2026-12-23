@@ -2,51 +2,15 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from supcleaner.core.history import History
 from supcleaner.core.models import human_size
-from supcleaner.gui.theme import ACCENT
-
-
-class BarChart(QWidget):
-    """Mini graphique en barres des derniers nettoyages réels."""
-
-    def __init__(self):
-        super().__init__()
-        self.values: list[tuple[str, int]] = []
-        self.setMinimumHeight(140)
-
-    def set_values(self, values: list[tuple[str, int]]) -> None:
-        self.values = values
-        self.update()
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
-        if not self.values:
-            p.setPen(QColor("#9aa0ab"))
-            p.drawText(self.rect(), Qt.AlignCenter, "Aucun nettoyage réel pour l'instant")
-            return
-        top = max(v for _, v in self.values) or 1
-        n = len(self.values)
-        gap = 6
-        bw = min(60, max(4, (w - gap * (n + 1)) / n))
-        label_h = 18
-        for i, (label, v) in enumerate(self.values):
-            bh = (h - label_h - 20) * v / top
-            x = gap + i * (bw + gap)
-            p.setBrush(QColor(ACCENT)); p.setPen(Qt.NoPen)
-            p.drawRoundedRect(QRectF(x, h - label_h - bh, bw, bh), 3, 3)
-            p.setPen(QColor("#9aa0ab"))
-            p.drawText(QRectF(x - 10, h - label_h, bw + 20, label_h), Qt.AlignCenter, label)
-            if bw > 40:
-                p.drawText(QRectF(x - 10, h - label_h - bh - 18, bw + 20, 16), Qt.AlignCenter, human_size(v))
+from supcleaner.gui.history_chart import TimeChart, ToolChart, by_tool, over_time, tool_name
 
 
 class HistoryPage(QWidget):
@@ -60,8 +24,10 @@ class HistoryPage(QWidget):
         self.total = QLabel(); self.total.setObjectName("big")
         sub = QLabel("libérés au total (hors simulations)"); sub.setObjectName("muted")
         lay.addWidget(self.total); lay.addWidget(sub)
-        self.chart = BarChart()
-        lay.addWidget(self.chart)
+        self.tools, self.time = ToolChart(), TimeChart()
+        charts = QHBoxLayout(); charts.setSpacing(40); charts.setContentsMargins(0, 12, 0, 12)
+        charts.addWidget(self.tools, 2); charts.addWidget(self.time, 3)
+        lay.addLayout(charts)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(["Date", "Type", "Libéré", "Fichiers", "Autres", "Erreurs"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -79,12 +45,11 @@ class HistoryPage(QWidget):
         runs = self.history.all()
         self._runs = runs
         self.total.setText(human_size(self.history.total_freed()))
-        real = [r for r in runs if not r["simulated"]][:20][::-1]
-        self.chart.set_values([(f'{r["ts"][8:10]}/{r["ts"][5:7]}', r["bytes"]) for r in real])
+        self.tools.set_data("Par outil", by_tool(runs))
+        self.time.set_data(*over_time(runs, date.today()))
         self.table.setRowCount(len(runs))
         for i, r in enumerate(runs):
-            kind = ("Simulation" if r["simulated"] else "Nettoyage") if r["module"] == "cleaner" \
-                else r["module"].capitalize()
+            kind = "Simulation" if r["simulated"] and r["module"] == "cleaner" else tool_name(r["module"])
             vals = [r["ts"].replace("T", " "), kind,
                     human_size(r["bytes"]), str(r["files"]), str(r["items"]), str(r["errors"])]
             for j, v in enumerate(vals):
