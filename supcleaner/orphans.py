@@ -33,7 +33,8 @@ NEVER = {
     "pip", "pypa", "npm-cache", "nuget", "fontconfig", "squirreltemp", "identities", "crypto", "vault",
     "package", "llvm", "git", "assembly", "installer", "logs", "mozilla", "google", "apple", "oracle", "java",
     # composants partagés par plusieurs logiciels, ou noms trop génériques pour désigner un programme
-    "cef", "toastnotificationmanagercompat", "copilot", "backup", "backups", "cache", "data", "config", "settings",
+    # (soliddocuments : conversion PDF intégrée à d'autres logiciels, recréée dès qu'ils s'en servent)
+    "soliddocuments", "cef", "toastnotificationmanagercompat", "copilot", "backup", "backups", "cache", "data", "config", "settings",
 }
 # Fabricants de matériel : leurs dossiers servent aux pilotes, même sans programme listé.
 OEM = ("hp", "hewlett", "intel", "nvidia", "amd", "ati ", "realtek", "synaptics", "elan", "conexant", "dolby",

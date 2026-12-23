@@ -48,13 +48,18 @@ class Row:
     about: str = ""            # à quoi sert l'élément (rappel)
 
 
+REBOOT_DAYS = 7
+REBOOT_WHY = ("La NSA (agence de cybersécurité américaine) conseille de redémarrer son ordinateur au moins une fois par "
+              "semaine : cela retire certains programmes malveillants qui ne vivent qu'en mémoire. Source : « Best "
+              "Practices for Securing Your Home Network », NSA, 2023. Redémarrer termine aussi les mises à jour.")
+
 ABOUT = {
     "Ordinateur": "Fabricant et modèle : c'est avec eux qu'on trouve pilotes, BIOS et pièces sur le site du fabricant.",
     "Windows": "Édition et numéro de build : le build identifie la version exacte installée.",
     "Carte mère": "Circuit principal qui relie tous les composants ; sa référence sert à trouver le bon BIOS.",
     "BIOS / UEFI": "Micrologiciel qui démarre le PC avant Windows. Le fabricant publie parfois des mises à "
                    "jour (sécurité, batterie, stabilité), à installer avec son outil officiel.",
-    "Allumé depuis": "Temps écoulé depuis le dernier vrai redémarrage.",
+    "Allumé depuis": "Temps écoulé depuis le dernier vrai redémarrage. " + REBOOT_WHY,
     "Modèle (processeur)": "Le processeur (CPU) exécute les programmes : c'est le « cerveau » du PC.",
     "Cœurs / fils": "Un cœur est une unité de calcul indépendante. Un cœur qui gère deux fils d'exécution "
                     "(hyperthreading) peut traiter deux tâches à la fois.",
@@ -118,10 +123,10 @@ def parse(data: dict, now: datetime | None = None) -> list[Row]:
         if boot.tzinfo is None:
             boot = boot.replace(tzinfo=timezone.utc)
         days = (now - boot).total_seconds() / 86400
-        rows.append(Row("Système", "Allumé depuis", f"{days:.1f} jours", "warn" if days > 14 else "ok",
-                        "Le démarrage rapide de Windows fait qu'« Arrêter » n'est pas un vrai redémarrage : "
-                        "utilisez « Redémarrer » de temps en temps pour appliquer les mises à jour et "
-                        "repartir d'une mémoire propre." if days > 14 else ""))
+        rows.append(Row("Système", "Allumé depuis", f"{days:.1f} jours", "warn" if days > REBOOT_DAYS else "ok",
+                        "Plus d'une semaine : cliquez sur « Redémarrer » dans le menu Démarrer. « Arrêter » ne "
+                        "suffit pas quand le démarrage rapide de Windows est actif, car le cœur de Windows est alors "
+                        "mis en veille au lieu d'être relancé." if days > REBOOT_DAYS else ""))
     except ValueError:
         pass
 

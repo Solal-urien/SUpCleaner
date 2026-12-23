@@ -20,9 +20,10 @@ from datetime import date, datetime, timezone
 from typing import Callable
 
 from supcleaner.core.models import human_size
-from supcleaner.system.hardware import _list
+from supcleaner.system.hardware import REBOOT_WHY, _list
 
 WINDOWS, MICROSOFT, SUPCLEANER = "Verdict de Windows", "Seuil Microsoft", "Repère SUpCleaner"
+NSA = "Conseil de la NSA"
 CATEGORIES = ("Sécurité", "Mises à jour", "Windows", "Stockage", "Performances", "Matériel")
 LEVELS = ("bad", "warn", "ok", "info", "unknown")
 ICON = {"ok": "✅", "warn": "⚠", "bad": "❌", "info": "ℹ", "unknown": "❔"}
@@ -37,7 +38,7 @@ class Check:
     value: str
     advice: str = ""    # que faire
     about: str = ""     # à quoi sert ce qui est vérifié (rappel)
-    basis: str = ""     # WINDOWS, MICROSOFT ou SUPCLEANER
+    basis: str = ""     # WINDOWS, MICROSOFT, NSA ou SUPCLEANER
     fix: str = ""       # action proposée : clé de FIXES
 
 
@@ -545,8 +546,7 @@ def hardware_checks(rows: list) -> list[Check]:
                              SUPCLEANER, "hardware" if r.level != "ok" else ""))
         elif r.label == "Allumé depuis":
             out.append(Check("Performances", "Dernier redémarrage", r.level, f"il y a {r.value}", r.hint,
-                             "Un vrai redémarrage applique les mises à jour et repart d'une mémoire propre.",
-                             SUPCLEANER))
+                             REBOOT_WHY, NSA))
     return out
 
 

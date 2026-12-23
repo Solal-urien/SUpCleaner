@@ -60,7 +60,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v0.16.5; git push origin v0.16.5
+git tag v0.16.6; git push origin v0.16.6
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -205,6 +205,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | Historique : espace libéré par outil et dans le temps ; réouverture plus robuste après une mise à jour | ✅ 0.16.3 |
 | | Test de mutation dans une copie temporaire : le projet n'est plus modifié pendant qu'il tourne | ✅ 0.16.4 |
 | | Test de mutation : score juste sous Windows (accents) ; mise à jour testée plus à fond (limites de taille, place libre, lancement réel) | ✅ 0.16.5 |
+| | Redémarrage conseillé au moins une fois par semaine (source : NSA, 2023) ; SolidDocuments n'est plus proposé comme reste | ✅ 0.16.6 |
 
 ## Sauvegardes et retours en arrière
 
