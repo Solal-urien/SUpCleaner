@@ -15,6 +15,7 @@ from supcleaner.core import report as report_mod
 from supcleaner.core import textsearch
 from supcleaner.core.models import CleanReport, ScanEntry, human_size
 from supcleaner.gui import workers
+from supcleaner.gui.common import cancel_button
 
 ROLE_RULE = Qt.UserRole
 
@@ -55,7 +56,7 @@ class CleanerPage(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 20, 24, 16)
         title = QLabel("Nettoyage"); title.setObjectName("title")
-        self.summary = QLabel(STEPS_HINT); self.summary.setObjectName("muted")
+        self.summary = QLabel(STEPS_HINT); self.summary.setObjectName("muted"); self.summary.setWordWrap(True)
         lay.addWidget(title); lay.addWidget(self.summary)
 
         self.tree = QTreeWidget()
@@ -69,7 +70,7 @@ class CleanerPage(QWidget):
         self.tree.itemChanged.connect(self._on_item_changed)
         lay.addWidget(self.tree, 1)
 
-        self.status = QLabel(""); self.status.setObjectName("muted")
+        self.status = QLabel(""); self.status.setObjectName("muted"); self.status.setWordWrap(True)
         lay.addWidget(self.status)
 
         row = QHBoxLayout()
@@ -88,7 +89,7 @@ class CleanerPage(QWidget):
         self.btn_report.setToolTip("Statistiques anonymisées de la dernière analyse (sans chemins ni noms de fichiers)")
         self.btn_report.clicked.connect(self.export_report)
         row.addWidget(self.btn_report)
-        self.btn_cancel = QPushButton("Annuler"); self.btn_cancel.hide()
+        self.btn_cancel = cancel_button()
         self.btn_scan = QPushButton("Analyser")
         self.btn_clean = QPushButton()
         self._update_clean_button()

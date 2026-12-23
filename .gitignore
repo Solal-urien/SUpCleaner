@@ -23,3 +23,7 @@ winapp2.ini
 # Résultats des tests de mutation
 *.sqlite3
 mutation-report.md
+
+# Couverture des tests
+.coverage
+coverage-html/

@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor
 import threading
 
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QHeaderView, QLabel, QMessageBox,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from supcleaner.gui import workers
 
@@ -162,3 +162,14 @@ class LazyPage(QWidget):
 
     def refresh(self) -> None:  # redéfinie par chaque page
         raise NotImplementedError
+
+
+def cancel_button() -> QPushButton:
+    """Bouton « Annuler », visible seulement pendant une tâche. Sa place reste réservée quand il est
+    caché : sans cela, son apparition élargissait la page, donc toute la fenêtre."""
+    b = QPushButton("Annuler")
+    keep = b.sizePolicy()
+    keep.setRetainSizeWhenHidden(True)
+    b.setSizePolicy(keep)
+    b.hide()
+    return b

@@ -60,7 +60,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v0.16.1; git push origin v0.16.1
+git tag v0.16.2; git push origin v0.16.2
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -93,8 +93,9 @@ affiche ce qui serait supprimé sans rien toucher. Décoche-le pour nettoyer pou
 
 ```powershell
 .venv\Scripts\python.exe tools\check.py                 # pyflakes, vulture, bandit, mypy, pytest (< 1 min)
-.venv\Scripts\python.exe tools\mutation.py              # test de mutation, à part car long (20 à 40 min)
+.venv\Scripts\python.exe tools\mutation.py              # test de mutation, à part car long (20 à 40 min par module)
 .venv\Scripts\python.exe tools\mutation.py duplicates   # un seul module
+.venv\Scripts\python.exe tools\cover.py                 # couverture : lignes jamais exécutées par les tests
 ```
 
 - **pyflakes** : erreurs simples (imports inutilisés, noms inconnus)
@@ -107,7 +108,9 @@ affiche ce qui serait supprimé sans rien toucher. Décoche-le pour nettoyer pou
   composés (NFC), texte abîmé par un mauvais encodage (un « é » devenu deux caractères), caractères invisibles, tirets cadratins, accents dans les noms,
   `open()` / `read_text()` / `subprocess` sans `encoding="utf-8"`. Les tests tournent aussi avec
   `-X warn_default_encoding` : un encodage implicite dans SUpCleaner y devient une erreur.
-- **cosmic-ray** : test de mutation sur `uninstaller.py` et `duplicates.py` (un fichier `tools/cosmic-ray*.toml` par module) ;
+- **coverage** : part du code exécutée par les tests, page détaillée dans `coverage-html/index.html`. Une ligne
+  couverte est exécutée, pas forcément vérifiée : c'est le test de mutation qui dit si une erreur serait vue
+- **cosmic-ray** : test de mutation sur `uninstaller.py`, `duplicates.py` et `updater.py` (un fichier `tools/cosmic-ray*.toml` par module) ;
   mesure si les tests détectent des erreurs introduites exprès. Affiche une progression et un score
   (tués / (tués + survivants)) ; le détail des survivants est écrit dans `mutation-report.md`.
   Le code source est restauré même si on interrompt avec Ctrl+C.
@@ -198,6 +201,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | Barre d'activité commune à toutes les pages ; page Démarrage de nouveau utilisable après une erreur de lecture | ✅ 0.15.0 |
 | | Mise à jour de l'exécutable en un clic : empreinte contrôlée, nouvelle version essayée avant l'échange, retour arrière en cas d'échec | ✅ 0.16.0 |
 | | Exceptions de sécurité (bandit) placées exactement sur la ligne concernée | ✅ 0.16.1 |
+| | La fenêtre ne s'élargit plus quand « Annuler » apparaît ; bouton « Mettre à jour vers la version… » ; mesure de la couverture des tests ; rapport anonymisé et règles spéciales testés | ✅ 0.16.2 |
 
 ## Sauvegardes et retours en arrière
 

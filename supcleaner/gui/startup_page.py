@@ -48,7 +48,8 @@ class StartupPage(LazyPage):
         self.tabs.currentChanged.connect(self._update_buttons)
         lay.addWidget(self.tabs, 1)
 
-        self.status = QLabel(); self.status.setObjectName("muted"); lay.addWidget(self.status)
+        self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
+        lay.addWidget(self.status)
         row = QHBoxLayout()
         self.btn_open = QPushButton("Ouvrir l'emplacement"); self.btn_open.clicked.connect(self._open)
         row.addWidget(self.btn_open); row.addStretch()

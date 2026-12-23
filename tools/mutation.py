@@ -1,4 +1,4 @@
-"""Test de mutation (cosmic-ray) des modules sensibles de SUpCleaner. Long : de 20 à 40 minutes.
+"""Test de mutation (cosmic-ray) des modules sensibles de SUpCleaner. Long : compter 20 à 40 minutes par module.
 
     .venv\\Scripts\\python.exe tools\\mutation.py              # tous les modules
     .venv\\Scripts\\python.exe tools\\mutation.py duplicates   # un seul (nom du module)
@@ -157,7 +157,7 @@ def main(argv: list[str]) -> int:
         cfgs = [c for c in cfgs if any(a in c.stem or (a == "uninstaller" and c.stem == "cosmic-ray")
                                        for a in argv)]
         if not cfgs:
-            print("Module inconnu. Disponibles : uninstaller, duplicates")
+            print("Module inconnu. Disponibles : uninstaller, duplicates, updater")
             return 2
     try:
         results = [run_one(c) for c in cfgs]

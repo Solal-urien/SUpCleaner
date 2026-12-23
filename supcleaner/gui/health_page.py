@@ -77,7 +77,8 @@ class HealthPage(QWidget):
         top.addWidget(self.btn_repair); top.addWidget(self.btn_run)
         lay.addLayout(top)
 
-        self.status = QLabel(""); self.status.setObjectName("muted"); lay.addWidget(self.status)
+        self.status = QLabel(""); self.status.setObjectName("muted"); self.status.setWordWrap(True)
+        lay.addWidget(self.status)
 
         self.tree = QTreeWidget(); self.tree.setColumnCount(3)
         self.tree.setHeaderLabels(["Vérification", "État", "Critère"])

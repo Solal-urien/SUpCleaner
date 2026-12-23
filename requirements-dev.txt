@@ -6,5 +6,6 @@ vulture>=2.14
 bandit>=1.8
 mypy>=1.15
 hypothesis>=6.100
+coverage>=7.10
 cosmic-ray>=8.4
 pyinstaller>=6.22

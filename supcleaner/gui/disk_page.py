@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
-                               QPushButton, QSplitter, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                               QPushButton, QSizePolicy, QSplitter, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget)
 
 from supcleaner import diskmap
@@ -17,7 +17,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import cancel_button, fill_row, make_table, page_header, selected_data
 from supcleaner.gui.treemap import TreemapWidget
 
 ROLE = Qt.UserRole
@@ -57,7 +57,7 @@ class DiskPage(QWidget):
         self.where.activated.connect(self._where_changed)
         row.addWidget(QLabel("Analyser :")); row.addWidget(self.where, 1)
         self.btn = QPushButton("Analyser"); self.btn.setObjectName("primary"); self.btn.clicked.connect(self.start)
-        self.btn_cancel = QPushButton("Annuler"); self.btn_cancel.hide(); self.btn_cancel.clicked.connect(self.cancel.set)
+        self.btn_cancel = cancel_button(); self.btn_cancel.clicked.connect(self.cancel.set)
         row.addWidget(self.btn_cancel); row.addWidget(self.btn)
         lay.addLayout(row)
         self.summary = QLabel("Choisissez un emplacement puis lancez l'analyse."); self.summary.setObjectName("muted")
@@ -78,6 +78,7 @@ class DiskPage(QWidget):
         crow = QHBoxLayout()
         self.btn_up = QPushButton("↑ Remonter"); self.btn_up.setEnabled(False)
         self.crumb = QLabel(); self.crumb.setObjectName("muted")
+        self.crumb.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)     # un long chemin n'élargit pas la page
         crow.addWidget(self.btn_up); crow.addWidget(self.crumb, 1)
         cl.addLayout(crow)
         self.map = TreemapWidget()

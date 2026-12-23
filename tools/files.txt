@@ -102,13 +102,16 @@ tests/test_v0133.py
 tests/test_v0140.py
 tests/test_v0150.py
 tests/test_v0160.py
+tests/test_v0162.py
 tests/test_v04.py
 tests/test_v05.py
 tests/test_winapp2.py
 tools/build_exe.py
 tools/check.py
 tools/cosmic-ray-duplicates.toml
+tools/cosmic-ray-updater.toml
 tools/cosmic-ray.toml
+tools/cover.py
 tools/files.txt
 tools/frcheck.py
 tools/mutation.py

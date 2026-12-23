@@ -16,7 +16,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import page_header
+from supcleaner.gui.common import cancel_button, page_header
 
 ROLE = Qt.UserRole
 
@@ -53,10 +53,11 @@ class DuplicatesPage(QWidget):
         opts.addWidget(QLabel("Taille minimale :"))
         self.min_kb = QSpinBox(); self.min_kb.setRange(1, 10_000_000); self.min_kb.setValue(100)
         self.min_kb.setSuffix(" Ko"); opts.addWidget(self.min_kb)
-        self.skip_dev = QCheckBox("Ignorer les dossiers système et de développement (.git, .venv, node_modules, AppData…)")
+        self.skip_dev = QCheckBox("Ignorer système et développement")
+        self.skip_dev.setToolTip("Dossiers de Windows, AppData, .git, .venv, node_modules…")
         self.skip_dev.setChecked(True); opts.addWidget(self.skip_dev)
         opts.addStretch()
-        self.btn_cancel = QPushButton("Annuler"); self.btn_cancel.hide(); self.btn_cancel.clicked.connect(self.cancel.set)
+        self.btn_cancel = cancel_button(); self.btn_cancel.clicked.connect(self.cancel.set)
         self.btn = QPushButton("Analyser"); self.btn.setObjectName("primary"); self.btn.clicked.connect(self.start)
         opts.addWidget(self.btn_cancel); opts.addWidget(self.btn)
         lay.addLayout(opts)
@@ -86,7 +87,9 @@ class DuplicatesPage(QWidget):
         b = QPushButton("Tout désélectionner"); b.clicked.connect(lambda: self._set_all(False)); row.addWidget(b)
         row.addStretch()
         b = QPushButton("Ouvrir l'emplacement"); b.clicked.connect(self._open); row.addWidget(b)
-        self.btn_del = QPushButton("Envoyer la sélection à la Corbeille"); self.btn_del.setObjectName("danger")
+        self.btn_del = QPushButton("Mettre à la Corbeille (99999, 999.9 Go)"); self.btn_del.setObjectName("danger")
+        self.btn_del.setMinimumWidth(self.btn_del.sizeHint().width())   # largeur du texte le plus long, fixe
+        self.btn_del.setText("Mettre à la Corbeille")
         self.btn_del.clicked.connect(self._delete); row.addWidget(self.btn_del)
         lay.addLayout(row)
 
@@ -211,8 +214,8 @@ class DuplicatesPage(QWidget):
     def _update_selection_label(self) -> None:
         sel = self._selected()
         size = sum(f.size for g in self.groups for f in g.files if f.path in sel)
-        self.btn_del.setText(f"Envoyer la sélection à la Corbeille ({len(sel)}, {human_size(size)})"
-                             if sel else "Envoyer la sélection à la Corbeille")
+        self.btn_del.setText(f"Mettre à la Corbeille ({len(sel)}, {human_size(size)})"
+                             if sel else "Mettre à la Corbeille")
 
     def _set_all(self, on: bool) -> None:
         self.tree.blockSignals(True)

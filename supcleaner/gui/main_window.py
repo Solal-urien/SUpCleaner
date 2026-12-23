@@ -157,8 +157,14 @@ class MainWindow(QMainWindow):
     def _announce(self, version: str) -> None:
         self._version = version
         if self._staging is None:
-            self.btn_version.setText(f"Version {version} disponible")
+            self.btn_version.setText(self._version_label())
         self.btn_version.show()
+
+    def _version_label(self) -> str:
+        """Le bouton dit ce qu'il fait : installer (exécutable) ou ouvrir la page (sources)."""
+        if updater.app_folder() is None:
+            return f"Version {self._version} disponible"
+        return f"Mettre à jour vers la version {self._version}"
 
     # ----------------------------------------------------------------- mise à jour de SUpCleaner
     def _update(self) -> None:
@@ -200,7 +206,7 @@ class MainWindow(QMainWindow):
 
     def _update_failed(self, msg: str) -> None:
         self.btn_version.setEnabled(True)
-        self.btn_version.setText(f"Version {self._version} disponible")
+        self.btn_version.setText(self._version_label())
         QMessageBox.warning(self, "Mise à jour", f"Mise à jour impossible : {msg}.\n\nRien n'a été modifié.")
 
     def _working(self) -> bool:

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QP
 from supcleaner.core.models import human_size
 from supcleaner.core.sysbin import DFRGUI, RSTRUI
 from supcleaner.gui import workers
-from supcleaner.gui.common import BAD, GOOD, MUTED, WARN, LazyPage, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, fill_row, make_table, page_header, selected_data
 from supcleaner.system import disks, hardware, restore, wipe
 
 LEVEL = {"ok": GOOD, "warn": WARN, "bad": BAD}
@@ -44,7 +44,8 @@ class RestorePage(LazyPage):
         lay.addLayout(row)
         self.table = make_table(["N°", "Date", "Description", "Type"], stretch_col=2)
         lay.addWidget(self.table, 1)
-        self.status = QLabel(); self.status.setObjectName("muted"); lay.addWidget(self.status)
+        self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
+        lay.addWidget(self.status)
         row = QHBoxLayout()
         b = QPushButton("Actualiser"); b.clicked.connect(self.refresh); row.addWidget(b)
         b = QPushButton("Ouvrir la restauration du système")
@@ -148,7 +149,8 @@ class HardwarePage(LazyPage):
         self.detail.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         self.detail.setStyleSheet("padding: 8px; border: 1px solid #3a3f4a; border-radius: 6px;")
         lay.addWidget(self.detail)
-        self.status = QLabel(); self.status.setObjectName("muted"); lay.addWidget(self.status)
+        self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
+        lay.addWidget(self.status)
         row = QHBoxLayout(); row.addStretch()
         b = QPushButton("Copier en texte"); b.clicked.connect(self._copy); row.addWidget(b)
         b = QPushButton("Actualiser"); b.clicked.connect(self.refresh); row.addWidget(b)
@@ -252,7 +254,7 @@ class OptimizePage(_VolumesPage):
         b = QPushButton("Actualiser"); b.clicked.connect(self.refresh); row.addWidget(b)
         b = QPushButton("Ouvrir « Optimiser les lecteurs »"); b.clicked.connect(lambda: _open_tool(DFRGUI))
         row.addWidget(b); row.addStretch()
-        self.btn_cancel = QPushButton("Annuler"); self.btn_cancel.hide()
+        self.btn_cancel = cancel_button()
         self.btn_cancel.clicked.connect(self.cancel.set); row.addWidget(self.btn_cancel)
         self.btn_go = QPushButton("Optimiser le lecteur sélectionné"); self.btn_go.setObjectName("primary")
         self.btn_go.clicked.connect(self._optimize); row.addWidget(self.btn_go)
@@ -332,7 +334,7 @@ class WipePage(_VolumesPage):
         row = QHBoxLayout()
         b = QPushButton("Actualiser"); b.clicked.connect(self.refresh); row.addWidget(b)
         row.addStretch()
-        self.btn_cancel = QPushButton("Annuler"); self.btn_cancel.hide()
+        self.btn_cancel = cancel_button()
         self.btn_cancel.clicked.connect(self.cancel.set); row.addWidget(self.btn_cancel)
         self.btn_go = QPushButton("Effacer l'espace libre du lecteur sélectionné"); self.btn_go.setObjectName("danger")
         self.btn_go.clicked.connect(self._wipe); row.addWidget(self.btn_go)

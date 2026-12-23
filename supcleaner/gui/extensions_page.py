@@ -34,7 +34,8 @@ class ExtensionsPage(LazyPage):
         self.table = make_table(["Navigateur", "Profil", "Extension", "Version", "État", "Source",
                                  "Accès", "Détail de l'accès", "Identifiant"])
         lay.addWidget(self.table, 1)
-        self.status = QLabel(); self.status.setObjectName("muted"); lay.addWidget(self.status)
+        self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
+        lay.addWidget(self.status)
         row = QHBoxLayout(); row.addStretch()
         for text, fn in (("Copier l'identifiant", self._copy), ("Voir sur le store", self._store),
                          ("Gérer dans le navigateur", self._manage)):

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
 from supcleaner.core.models import human_size
 from supcleaner.core.sysbin import MMC, SYS32, launch
 from supcleaner.gui import workers
-from supcleaner.gui.common import (BAD, GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row,
+from supcleaner.gui.common import (cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row,
                                 make_table, page_header)
 from supcleaner.updates import drivers as dv
 from supcleaner.updates import software as sw
@@ -54,7 +54,7 @@ class SoftwarePage(LazyPage):
         b.setToolTip("Copie le journal des installations ci-dessus et la dernière liste brute de winget")
         b.clicked.connect(self._copy_log); row.addWidget(b)
         row.addStretch()
-        self.btn_cancel = QPushButton("Annuler"); self.btn_cancel.hide(); self.btn_cancel.clicked.connect(self.cancel.set)
+        self.btn_cancel = cancel_button(); self.btn_cancel.clicked.connect(self.cancel.set)
         row.addWidget(self.btn_cancel)
         self.btn_go = QPushButton("Mettre à jour la sélection"); self.btn_go.setObjectName("primary")
         self.btn_go.clicked.connect(self._upgrade); row.addWidget(self.btn_go)

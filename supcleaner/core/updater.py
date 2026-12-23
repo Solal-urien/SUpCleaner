@@ -243,7 +243,7 @@ def install(argv: list[str]) -> int:
         swap(staging, target)
     except (OSError, ValueError, shutil.Error) as e:
         log.error("Mise à jour impossible, ancienne version conservée : %s", e)
-        if exe.exists():
+        if not exe.exists():
             _spawn(exe, FAILED)
         return 1
     log.info("Mise à jour installée")
