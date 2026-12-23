@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication
 from supcleaner import APP_NAME
 from supcleaner.core.admin import is_admin, relaunch_as_admin, wants_admin
 from supcleaner.core import log as logmod
+from supcleaner.core import updater
 from supcleaner.core.config import Settings
 from supcleaner.core.shortcut import APP_ID, ICON
 from supcleaner.gui.main_window import MainWindow
@@ -26,6 +27,11 @@ def _fix_shortcuts_later() -> None:
         except Exception as e:      # sans conséquence : seulement l'icône en double
             logmod.log.warning("Identité des raccourcis non mise à jour : %s", e)
     threading.Thread(target=run, daemon=True).start()
+
+
+def _clean_update_later() -> None:
+    import threading
+    threading.Thread(target=updater.clean_up, daemon=True).start()
 
 
 def self_test() -> int:
@@ -60,6 +66,12 @@ def main() -> int:
         except Exception:       # sans ceci, l'exe afficherait une fenêtre d'erreur et attendrait un clic
             logmod.log.exception("Autotest interrompu")
             return 1
+    if updater.INSTALL in sys.argv:
+        return updater.install(sys.argv)
+    if getattr(sys, "frozen", False):
+        # Windows verrouille le dossier de travail d'un programme, et les outils lancés en héritent :
+        # rester dans celui de l'application empêcherait de la mettre à jour
+        os.chdir(os.path.expanduser("~"))
     logmod.install_qt_handler()
     logmod.log.info(f"{logmod.start_message()} administrateur : {is_admin()}")
     if wants_admin(sys.argv) and not is_admin():
@@ -75,6 +87,7 @@ def main() -> int:
     theme.apply(app, Settings.load().theme)
     w = MainWindow(is_admin())
     w.show()
+    _clean_update_later()
     if not w.start():
         return 0
     code = app.exec()

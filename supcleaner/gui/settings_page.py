@@ -1,6 +1,8 @@
 """Onglet Paramètres : simulation, suppression sécurisée (20), liste blanche de cookies (4), thème."""
 from __future__ import annotations
 
+import threading
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
@@ -26,6 +28,7 @@ class SettingsPage(QWidget):
         super().__init__()
         self.s = settings
         self.is_admin = is_admin
+        self.cancel = threading.Event()      # interrompt le téléchargement d'une mise à jour à la fermeture
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 20, 24, 16)
         t = QLabel("Paramètres"); t.setObjectName("title"); lay.addWidget(t)
@@ -49,7 +52,7 @@ class SettingsPage(QWidget):
         # --- Nouvelles versions
         g = QGroupBox("Nouvelles versions de SUpCleaner"); v = QVBoxLayout(g)
         self.upd = QCheckBox("Vérifier au démarrage, une fois par jour au plus")
-        self.upd.setToolTip("Question posée à GitHub, sans aucune donnée de ce PC. Rien n'est installé tout seul.")
+        self.upd.setToolTip("Question posée à GitHub, sans aucune donnée de ce PC. Rien n'est installé sans votre clic.")
         self.upd.setChecked(self.s.check_new_version)
         self.upd.toggled.connect(lambda on: self._set("check_new_version", on))
         v.addWidget(self.upd)

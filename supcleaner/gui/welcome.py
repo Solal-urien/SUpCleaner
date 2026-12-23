@@ -35,7 +35,7 @@ class WelcomeDialog(QDialog):
         self.updates = QCheckBox("M'avertir quand une nouvelle version de SUpCleaner existe")
         self.updates.setChecked(settings.check_new_version); lay.addWidget(self.updates)
         note = QLabel("Une question par jour à GitHub, sans aucune donnée de ce PC (GitHub voit l'adresse IP, comme "
-                      "pour toute visite). Rien n'est installé tout seul. Modifiable dans Paramètres.")
+                      "pour toute visite). Rien n'est installé sans votre clic. Modifiable dans Paramètres.")
         note.setWordWrap(True); note.setObjectName("muted"); lay.addWidget(note)
         box = QDialogButtonBox()
         ok = box.addButton("J'ai compris", QDialogButtonBox.AcceptRole); ok.setObjectName("primary")

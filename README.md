@@ -22,9 +22,14 @@ Nettoyeur et optimiseur pour Windows 11, gratuit et sans publicité, écrit en P
 
 Prévu pour Windows 11. Windows 10 (1809 ou plus récent) devrait convenir mais n'est pas testé.
 
+**Mise à jour.** Quand une version plus récente existe, un bouton apparaît en bas de la fenêtre. Il télécharge le zip,
+contrôle son empreinte, vérifie que la nouvelle version démarre, puis remplace le dossier et rouvre SUpCleaner. En cas
+d'échec, l'ancienne version reste en place. Ne range pas d'autres fichiers dans le dossier de SUpCleaner : la mise à
+jour automatique serait refusée pour ne pas les déplacer.
+
 **Vie privée.** SUpCleaner n'envoie aucune donnée de ton PC à son auteur. Une fois par jour au plus, il demande à
 GitHub le numéro de la dernière version (GitHub voit ton adresse IP, comme pour toute visite) et affiche un bouton
-s'il y en a une plus récente. Rien n'est installé tout seul, et la vérification se désactive dans Paramètres. Les
+s'il y en a une plus récente. Rien n'est installé sans ton clic, et la vérification se désactive dans Paramètres. Les
 pages de mises à jour utilisent winget et Windows Update, qui interrogent les serveurs de Microsoft.
 
 ## Lancer depuis les sources (Python 3.12 à 3.14)
@@ -55,7 +60,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v0.15.0; git push origin v0.15.0
+git tag v0.16.0; git push origin v0.16.0
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -191,6 +196,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | Tests isolés du PC : ils ne lisent ni ne suppriment jamais les vrais dossiers ou le vrai registre (échec vu sur GitHub Actions) | ✅ 0.13.3 |
 | | Avertissement au premier lancement ; annonce des nouvelles versions (GitHub, une fois par jour, désactivable) | ✅ 0.14.0 |
 | | Barre d'activité commune à toutes les pages ; page Démarrage de nouveau utilisable après une erreur de lecture | ✅ 0.15.0 |
+| | Mise à jour de l'exécutable en un clic : empreinte contrôlée, nouvelle version essayée avant l'échange, retour arrière en cas d'échec | ✅ 0.16.0 |
 
 ## Sauvegardes et retours en arrière
 

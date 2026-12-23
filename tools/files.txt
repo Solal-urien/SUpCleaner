@@ -29,6 +29,7 @@ supcleaner/core/shortcut.py
 supcleaner/core/stream.py
 supcleaner/core/sysbin.py
 supcleaner/core/textsearch.py
+supcleaner/core/updater.py
 supcleaner/core/winfiles.py
 supcleaner/diskmap.py
 supcleaner/duplicates.py
@@ -100,6 +101,7 @@ tests/test_v0132.py
 tests/test_v0133.py
 tests/test_v0140.py
 tests/test_v0150.py
+tests/test_v0160.py
 tests/test_v04.py
 tests/test_v05.py
 tests/test_winapp2.py

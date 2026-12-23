@@ -1,13 +1,16 @@
 """Fenêtre principale : navigation latérale + pages."""
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QScrollArea, QLineEdit, QListWidget, QListWidgetItem,
                                QMainWindow, QMessageBox, QProgressBar, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from supcleaner import APP_NAME, __version__
-from supcleaner.core import newversion
+from supcleaner.core import newversion, updater
 from supcleaner.core.admin import relaunch_as_admin
 from supcleaner.core.config import Settings
 from supcleaner.core.history import History
@@ -26,7 +29,7 @@ from supcleaner.gui.system_pages import HardwarePage, OptimizePage, RestorePage,
 from supcleaner.gui.uninstall_page import UninstallPage
 from supcleaner.gui.history_page import HistoryPage
 from supcleaner.gui.settings_page import SettingsPage
-from supcleaner.gui import theme
+from supcleaner.gui import theme, workers
 from supcleaner.gui.welcome import WelcomeDialog
 from supcleaner.gui.workers import activity, busy, running, wait_all
 
@@ -132,9 +135,9 @@ class MainWindow(QMainWindow):
             b.clicked.connect(self._elevate)
             sb.addPermanentWidget(b)
         self._version = ""
+        self._staging: Path | None = None        # nouvelle version prête à être installée
         self.btn_version = QPushButton(); self.btn_version.setObjectName("primary"); self.btn_version.hide()
-        self.btn_version.setToolTip("Ouvre la page de téléchargement dans le navigateur")
-        self.btn_version.clicked.connect(lambda: newversion.open_page(self._version))
+        self.btn_version.clicked.connect(self._update)
         sb.addPermanentWidget(self.btn_version)
         self.prefs.new_version.connect(self._announce)
 
@@ -142,13 +145,79 @@ class MainWindow(QMainWindow):
         """Après l'affichage : avertissement au premier lancement, puis nouvelle version. False : quitter."""
         if not self.settings.welcomed and WelcomeDialog(self.settings, self).exec() != WelcomeDialog.Accepted:
             return False
+        if updater.UPDATED in sys.argv:
+            self.statusBar().showMessage(f"SUpCleaner a été mis à jour : version {__version__}.")
+        elif updater.FAILED in sys.argv:
+            QMessageBox.warning(self, "Mise à jour", "La mise à jour n'a pas pu être installée : la version "
+                                f"{__version__} a été conservée. Fermez les autres fenêtres de SUpCleaner et les "
+                                "outils qu'il a ouverts, puis réessayez.")
         self.prefs.check_version_at_start()
         return True
 
     def _announce(self, version: str) -> None:
         self._version = version
-        self.btn_version.setText(f"Version {version} disponible")
+        if self._staging is None:
+            self.btn_version.setText(f"Version {version} disponible")
         self.btn_version.show()
+
+    # ----------------------------------------------------------------- mise à jour de SUpCleaner
+    def _update(self) -> None:
+        folder = updater.app_folder()
+        if folder is None:                       # lancé depuis les sources : rien à remplacer
+            newversion.open_page(self._version)
+        elif self._staging is not None:
+            self._install_update()
+        elif reason := updater.refusal(folder):
+            QMessageBox.information(self, "Mise à jour", f"Mise à jour automatique impossible : {reason}.\n\n"
+                                    "La page de téléchargement va s'ouvrir.")
+            newversion.open_page(self._version)
+        else:
+            self._ask_update(folder)
+
+    def _ask_update(self, folder: Path) -> None:
+        box = QMessageBox(QMessageBox.Question, "Mise à jour",
+                          f"Installer la version {self._version} de SUpCleaner (version actuelle : {__version__}) ?\n\n"
+                          "Elle est téléchargée depuis GitHub (environ 55 Mo), contrôlée, puis essayée. SUpCleaner se "
+                          "ferme alors et se rouvre. Vos réglages et votre historique sont conservés.", parent=self)
+        go = box.addButton("Mettre à jour", QMessageBox.AcceptRole)
+        notes = box.addButton("Voir les nouveautés", QMessageBox.ActionRole)
+        box.addButton("Annuler", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is notes:
+            newversion.open_page(self._version)
+        elif box.clickedButton() is go:
+            self.btn_version.setEnabled(False)
+            workers.start(self.prefs, updater.prepare, self._version, folder, self.prefs.cancel, pass_progress=True,
+                          show_busy=False, on_progress=self.btn_version.setText, on_done=self._update_ready,
+                          on_error=self._update_failed)
+
+    def _update_ready(self, staging: Path) -> None:
+        self._staging = staging
+        self.btn_version.setEnabled(True)
+        self.btn_version.setText("Redémarrer pour terminer la mise à jour")
+        if not self._working():
+            self._install_update()
+
+    def _update_failed(self, msg: str) -> None:
+        self.btn_version.setEnabled(True)
+        self.btn_version.setText(f"Version {self._version} disponible")
+        QMessageBox.warning(self, "Mise à jour", f"Mise à jour impossible : {msg}.\n\nRien n'a été modifié.")
+
+    def _working(self) -> bool:
+        return self.health.repairing or self.software.upgrading or any(busy(p) for p in self._working_pages())
+
+    def _install_update(self) -> None:
+        if self._working():
+            QMessageBox.information(self, "Mise à jour", "Une tâche est en cours. Attendez sa fin, puis cliquez de "
+                                    "nouveau sur ce bouton.")
+        elif self._staging is not None:
+            try:
+                updater.hand_over(self._staging)     # elle attend la fermeture de cette fenêtre
+            except OSError as e:
+                self._staging = None
+                self._update_failed(str(e))
+            else:
+                self.close()
 
     def _add(self, label: str, page: QWidget) -> QListWidgetItem:
         it = QListWidgetItem(label)
