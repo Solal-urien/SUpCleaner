@@ -1,0 +1,6 @@
+# Bibliothèques nécessaires pour lancer SUpCleaner
+# PySide6 = Qt pour Python (même numéro de version que Qt). « ~=6.12.0 » accepte les correctifs
+# 6.12.x mais pas 6.13 : Qt 6.12 est la dernière version à accepter Windows 10.
+PySide6~=6.12.0
+psutil>=5.9
+PyYAML>=6.0

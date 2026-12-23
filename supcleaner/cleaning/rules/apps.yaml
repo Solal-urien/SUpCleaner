@@ -1,0 +1,118 @@
+# Applications tierces (3). Ajoute tes propres règles dans
+# %LOCALAPPDATA%\SUpCleaner\custom_rules.yaml avec le même format.
+# Une règle n'apparaît que si un de ses chemins existe sur le PC.
+
+- id: discord_cache
+  group: Discord
+  name: Cache
+  processes: [Discord.exe]
+  targets:
+    - {path: '%APPDATA%\discord\Cache'}
+    - {path: '%APPDATA%\discord\Code Cache'}
+    - {path: '%APPDATA%\discord\GPUCache'}
+
+- id: spotify_cache
+  group: Spotify
+  name: Cache de lecture
+  processes: [Spotify.exe]
+  targets:
+    - {path: '%LOCALAPPDATA%\Spotify\Storage'}
+    - {path: '%LOCALAPPDATA%\Spotify\Browser\Cache'}
+
+- id: steam_cache
+  group: Steam
+  name: Cache web et journaux
+  processes: [steam.exe, steamwebhelper.exe]
+  targets:
+    - {path: '%PROGRAMFILES(X86)%\Steam\appcache\httpcache'}
+    - {path: '%PROGRAMFILES(X86)%\Steam\logs'}
+    - {path: '%PROGRAMFILES(X86)%\Steam\dumps'}
+    - {path: '%LOCALAPPDATA%\Steam\htmlcache\Cache'}
+
+- id: teams_cache
+  group: Microsoft Teams
+  name: Cache
+  processes: [ms-teams.exe, Teams.exe]
+  targets:
+    - {path: '%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\Default\Cache'}
+    - {path: '%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\Default\Code Cache'}
+    - {path: '%APPDATA%\Microsoft\Teams\Cache'}
+
+- id: slack_cache
+  group: Slack
+  name: Cache
+  processes: [slack.exe]
+  targets:
+    - {path: '%APPDATA%\Slack\Cache'}
+    - {path: '%APPDATA%\Slack\Code Cache'}
+    - {path: '%APPDATA%\Slack\Service Worker\CacheStorage'}
+
+- id: whatsapp_cache
+  group: WhatsApp
+  name: Cache
+  processes: [WhatsApp.exe, WhatsApp.Root.exe]
+  targets:
+    - {path: '%LOCALAPPDATA%\Packages\5319275A.WhatsAppDesktop_cv1g1gvanyjgm\LocalCache\Roaming\WhatsApp\Cache'}
+
+- id: zoom_logs
+  group: Zoom
+  name: Journaux
+  processes: [Zoom.exe]
+  targets:
+    - {path: '%APPDATA%\Zoom\logs'}
+
+- id: vscode_cache
+  group: Visual Studio Code
+  name: Cache et journaux
+  processes: [Code.exe]
+  targets:
+    - {path: '%APPDATA%\Code\Cache'}
+    - {path: '%APPDATA%\Code\CachedData'}
+    - {path: '%APPDATA%\Code\Code Cache'}
+    - {path: '%APPDATA%\Code\GPUCache'}
+    - {path: '%APPDATA%\Code\logs'}
+
+- id: office_cache
+  group: Microsoft Office
+  name: Cache de documents
+  default: false
+  processes: [WINWORD.EXE, EXCEL.EXE, POWERPNT.EXE, OUTLOOK.EXE]
+  warning: Vide le cache OneDrive/SharePoint d'Office ; les documents non synchronisés pourraient être perdus.
+  targets:
+    - {path: '%LOCALAPPDATA%\Microsoft\Office\16.0\OfficeFileCache'}
+
+- id: adobe_cache
+  group: Adobe
+  name: Cache média et journaux
+  default: false
+  targets:
+    - {path: '%APPDATA%\Adobe\Common\Media Cache Files'}
+    - {path: '%APPDATA%\Adobe\Common\Media Cache'}
+    - {path: '%LOCALAPPDATA%\Adobe\*\Logs'}
+
+- id: pip_cache
+  group: Développement
+  name: Cache pip
+  default: false
+  targets:
+    - {path: '%LOCALAPPDATA%\pip\Cache'}
+
+- id: npm_cache
+  group: Développement
+  name: Cache npm
+  default: false
+  targets:
+    - {path: '%LOCALAPPDATA%\npm-cache\_cacache'}
+
+- id: java_cache
+  group: Java
+  name: Cache Java
+  targets:
+    - {path: '%USERPROFILE%\AppData\LocalLow\Sun\Java\Deployment\cache'}
+
+- id: hp_logs
+  group: HP
+  name: Journaux HP Support / Smart
+  default: false
+  targets:
+    - {path: '%PROGRAMDATA%\HP\logs', min_age_hours: 72}

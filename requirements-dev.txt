@@ -1,0 +1,10 @@
+# Outils de développement (en plus de requirements.txt) : tests, analyse du code, création du .exe
+-r requirements.txt
+pytest>=8.0
+pyflakes>=3.2
+vulture>=2.14
+bandit>=1.8
+mypy>=1.15
+hypothesis>=6.100
+cosmic-ray>=8.4
+pyinstaller>=6.22

@@ -1,0 +1,25 @@
+# Environnement et caches Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+.hypothesis/
+
+# Produits par PyInstaller
+build/
+dist/
+
+# Données personnelles : ne jamais publier un rapport, un diagnostic ou les données de SUpCleaner
+*leaner-diagnostic-*.md
+*leaner-rapport-*.md
+*.log
+*.db
+*.sqlite
+*.reg
+settings.json
+winapp2.ini
+
+# Résultats des tests de mutation
+*.sqlite3
+mutation-report.md

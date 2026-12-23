@@ -1,0 +1,89 @@
+# Règles Windows (1). Chemins entre apostrophes simples : les \ restent littéraux.
+- id: win_temp_user
+  group: Système
+  name: Fichiers temporaires (utilisateur)
+  targets:
+    - {path: '%TEMP%', min_age_hours: temp}
+
+- id: win_temp_system
+  group: Système
+  name: Fichiers temporaires (Windows)
+  admin: true
+  targets:
+    - {path: '%WINDIR%\Temp', min_age_hours: temp}
+
+- id: win_inetcache
+  group: Système
+  name: Cache Internet de Windows
+  targets:
+    - {path: '%LOCALAPPDATA%\Microsoft\Windows\INetCache'}
+
+- id: win_shader_cache
+  group: Système
+  name: Cache des shaders DirectX / Intel
+  targets:
+    - {path: '%LOCALAPPDATA%\D3DSCache'}
+    - {path: '%LOCALAPPDATA%\Intel\ShaderCache'}
+
+- id: win_wer
+  group: Système
+  name: Rapports d'erreurs Windows
+  targets:
+    - {path: '%LOCALAPPDATA%\Microsoft\Windows\WER'}
+    - {path: '%LOCALAPPDATA%\CrashDumps'}
+
+- id: win_wer_system
+  group: Système
+  name: Rapports d'erreurs (système) et vidages mémoire
+  admin: true
+  targets:
+    - {path: '%PROGRAMDATA%\Microsoft\Windows\WER'}
+    - {path: '%WINDIR%\Minidump'}
+    - {path: '%WINDIR%\MEMORY.DMP'}
+    - {path: '%WINDIR%\LiveKernelReports', pattern: '*.dmp'}
+
+- id: win_update_cache
+  group: Système
+  name: Téléchargements de Windows Update
+  admin: true
+  default: false
+  warning: Fichiers déjà installés ; Windows les retéléchargera si une mise à jour est en cours.
+  targets:
+    - {path: '%WINDIR%\SoftwareDistribution\Download', min_age_hours: 72}
+
+- id: win_logs
+  group: Système
+  name: Journaux d'installation (CBS, DISM, Panther)
+  admin: true
+  default: false
+  targets:
+    - {path: '%WINDIR%\Logs\CBS', pattern: '*.log', min_age_hours: 72}
+    - {path: '%WINDIR%\Logs\DISM', pattern: '*.log', min_age_hours: 72}
+    - {path: '%WINDIR%\Panther', pattern: '*.log', min_age_hours: 72}
+
+- id: win_thumbcache
+  group: Explorateur
+  name: Cache des miniatures
+  default: false
+  warning: Les miniatures seront recalculées (ouverture de dossiers d'images plus lente au début). Fichiers souvent verrouillés par l'Explorateur.
+  targets:
+    - {path: '%LOCALAPPDATA%\Microsoft\Windows\Explorer', pattern: 'thumbcache_*.db', recursive: false}
+    - {path: '%LOCALAPPDATA%\Microsoft\Windows\Explorer', pattern: 'iconcache_*.db', recursive: false}
+
+- id: win_recent
+  group: Explorateur
+  name: Documents récents
+  default: false
+  targets:
+    - {path: '%APPDATA%\Microsoft\Windows\Recent', pattern: '*.lnk', recursive: false}
+    - {path: '%APPDATA%\Microsoft\Windows\Recent\AutomaticDestinations'}
+    - {path: '%APPDATA%\Microsoft\Windows\Recent\CustomDestinations'}
+
+- id: win_prefetch
+  group: Système
+  name: Prefetch
+  admin: true
+  default: false
+  warning: Le Prefetch accélère le lancement des programmes ; le vider ralentit temporairement le démarrage.
+  targets:
+    - {path: '%WINDIR%\Prefetch', pattern: '*.pf'}
