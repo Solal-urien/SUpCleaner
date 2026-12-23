@@ -165,6 +165,7 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
     add(f"- Python {sys.version.split()[0]} ({'exécutable' if getattr(sys, 'frozen', False) else 'environnement virtuel' if sys.prefix != sys.base_prefix else 'Python global'})")
     add(f"- PySide6 {_ver('PySide6')}, psutil {_ver('psutil')}, PyYAML {_ver('yaml')}")
     add(f"- Administrateur : {'oui' if is_admin else 'non'}")
+    add(f"- Annonce des nouvelles versions : {'activée' if settings.check_new_version else 'désactivée'}")
     add("")
 
     add("## Tests automatiques")

@@ -23,6 +23,8 @@ class Settings:
     enabled_rules: list[str] = field(default_factory=list)   # règles « non défaut » cochées
     theme: str = "dark"
     winapp2_enabled: bool = True     # règles communautaires (si le fichier est téléchargé)
+    check_new_version: bool = True   # annonce des nouvelles versions (une question par jour à GitHub)
+    welcomed: bool = False           # avertissement du premier lancement déjà lu
 
     # --- persistance -------------------------------------------------------
     @staticmethod

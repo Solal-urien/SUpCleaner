@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 import pytest
 
@@ -75,6 +76,9 @@ def isolated_pc(monkeypatch, tmp_path_factory):
     def refuse(self, hive, path, *args, **kwargs):
         pytest.fail(f"un test a voulu modifier le vrai registre : {hive}, {path}")
 
+    def offline(*args, **kwargs):
+        pytest.fail("un test a voulu aller sur Internet")
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
     for name in ("delete_file", "send_to_recycle_bin"):
         monkeypatch.setattr(fs, name, guarded(getattr(fs, name)))
     monkeypatch.setattr(registry.Registry, "delete_tree", delete_tree)

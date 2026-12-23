@@ -20,6 +20,7 @@ supcleaner/core/fsinfo.py
 supcleaner/core/history.py
 supcleaner/core/log.py
 supcleaner/core/models.py
+supcleaner/core/newversion.py
 supcleaner/core/paths.py
 supcleaner/core/ps.py
 supcleaner/core/registry.py
@@ -51,6 +52,7 @@ supcleaner/gui/theme.py
 supcleaner/gui/treemap.py
 supcleaner/gui/uninstall_page.py
 supcleaner/gui/updates_pages.py
+supcleaner/gui/welcome.py
 supcleaner/gui/workers.py
 supcleaner/health/__init__.py
 supcleaner/health/repair.py
@@ -96,6 +98,7 @@ tests/test_v0130.py
 tests/test_v0131.py
 tests/test_v0132.py
 tests/test_v0133.py
+tests/test_v0140.py
 tests/test_v04.py
 tests/test_v05.py
 tests/test_winapp2.py

@@ -22,6 +22,11 @@ Nettoyeur et optimiseur pour Windows 11, gratuit et sans publicité, écrit en P
 
 Prévu pour Windows 11. Windows 10 (1809 ou plus récent) devrait convenir mais n'est pas testé.
 
+**Vie privée.** SUpCleaner n'envoie aucune donnée de ton PC à son auteur. Une fois par jour au plus, il demande à
+GitHub le numéro de la dernière version (GitHub voit ton adresse IP, comme pour toute visite) et affiche un bouton
+s'il y en a une plus récente. Rien n'est installé tout seul, et la vérification se désactive dans Paramètres. Les
+pages de mises à jour utilisent winget et Windows Update, qui interrogent les serveurs de Microsoft.
+
 ## Lancer depuis les sources (Python 3.12 à 3.14)
 
 ```powershell
@@ -43,6 +48,15 @@ Puis Paramètres > Outils > « Créer un raccourci sur le Bureau ».
 PyInstaller copie dans un dossier un Python complet, les bibliothèques et SUpCleaner, plus un petit
 `SUpCleaner.exe` qui démarre l'ensemble. Le script lance ensuite l'exécutable en autotest, puis crée le zip
 et son empreinte SHA-256 dans `dist\`. La recette est dans `SUpCleaner.spec`.
+
+## Publier une version
+
+Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe donné à une version du code) lance
+les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
+
+```powershell
+git tag v0.14.0; git push origin v0.14.0
+```
 
 ## Mise à jour vers une nouvelle version
 
@@ -175,6 +189,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | Sans droits administrateur : plus de faux « TPM absente » ni « protection désactivée », bilan signalé comme partiel ; versions des bibliothèques lues dans l'exécutable | ✅ 0.13.1 |
 | | L'exécutable demande les droits administrateur dès le double-clic (refus : mode limité) ; fermeture immédiate même pendant un bilan ; création de l'exe : message clair si l'ancien est encore ouvert | ✅ 0.13.2 |
 | | Tests isolés du PC : ils ne lisent ni ne suppriment jamais les vrais dossiers ou le vrai registre (échec vu sur GitHub Actions) | ✅ 0.13.3 |
+| | Avertissement au premier lancement ; annonce des nouvelles versions (GitHub, une fois par jour, désactivable) | ✅ 0.14.0 |
 
 ## Sauvegardes et retours en arrière
 

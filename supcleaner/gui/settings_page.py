@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from supcleaner.cleaning import winapp2
 from supcleaner.cleaning.browsers import cookie_domains, normalize_domain
 from supcleaner.gui import workers
+from supcleaner import __version__
+from supcleaner.core import newversion
 from supcleaner.core.config import Settings
 from supcleaner.core.paths import data_dir
 
@@ -18,6 +20,7 @@ class SettingsPage(QWidget):
     theme_changed = Signal(str)
     simulation_changed = Signal(bool)
     rules_changed = Signal()
+    new_version = Signal(str)        # numéro de la version à annoncer
 
     def __init__(self, settings: Settings, is_admin: bool = False):
         super().__init__()
@@ -41,6 +44,20 @@ class SettingsPage(QWidget):
         self.age.setValue(self.s.temp_min_age_hours)
         self.age.valueChanged.connect(lambda v: self._set("temp_min_age_hours", v))
         f.addRow("Ignorer les fichiers temporaires plus récents que", self.age)
+        lay.addWidget(g)
+
+        # --- Nouvelles versions
+        g = QGroupBox("Nouvelles versions de SUpCleaner"); v = QVBoxLayout(g)
+        self.upd = QCheckBox("Vérifier au démarrage, une fois par jour au plus")
+        self.upd.setToolTip("Question posée à GitHub, sans aucune donnée de ce PC. Rien n'est installé tout seul.")
+        self.upd.setChecked(self.s.check_new_version)
+        self.upd.toggled.connect(lambda on: self._set("check_new_version", on))
+        v.addWidget(self.upd)
+        row = QHBoxLayout()
+        self.upd_status = QLabel(f"Version installée : {__version__}"); self.upd_status.setObjectName("muted")
+        self.upd_btn = QPushButton("Vérifier maintenant"); self.upd_btn.clicked.connect(self._version_check)
+        row.addWidget(self.upd_status, 1); row.addWidget(self.upd_btn)
+        v.addLayout(row)
         lay.addWidget(g)
 
         # --- Suppression sécurisée
@@ -116,6 +133,32 @@ class SettingsPage(QWidget):
         lay.addWidget(info)
 
     # ---------------------------------------------------------------------
+    def check_version_at_start(self) -> None:
+        """Appelé après l'avertissement du premier lancement, où la vérification peut être refusée."""
+        self.upd.setChecked(self.s.check_new_version)
+        if self.s.check_new_version:
+            workers.start(self, newversion.daily, on_done=self._version_found)
+
+    def _version_found(self, res: newversion.Result) -> None:
+        if res.newer:
+            self.upd_status.setText(f"Version installée : {__version__}. Version {res.newer} disponible.")
+            self.new_version.emit(res.newer)
+
+    def _version_check(self) -> None:
+        self.upd_btn.setEnabled(False)
+        self.upd_status.setText("Vérification en cours…")
+        workers.start(self, newversion.check, on_done=self._version_done, on_error=self._version_failed)
+
+    def _version_done(self, res: newversion.Result) -> None:
+        self.upd_btn.setEnabled(True)
+        self.upd_status.setText(f"Version installée : {__version__}. " + (
+            "C'est la plus récente." if res.published else "Aucune version n'est encore publiée sur GitHub."))
+        self._version_found(res)
+
+    def _version_failed(self, _msg: str) -> None:
+        self.upd_btn.setEnabled(True)
+        self.upd_status.setText("Vérification impossible : GitHub ne répond pas. Contrôlez la connexion Internet.")
+
     def _w2_refresh(self) -> None:
         v = winapp2.version()
         self.w2_status.setText(f"Version installée : {v}" if v else "Pas encore téléchargé.")

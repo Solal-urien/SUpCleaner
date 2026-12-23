@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QScrollArea, Q
                                QMainWindow, QMessageBox, QPushButton, QStackedWidget, QWidget)
 
 from supcleaner import APP_NAME, __version__
+from supcleaner.core import newversion
 from supcleaner.core.admin import relaunch_as_admin
 from supcleaner.core.config import Settings
 from supcleaner.core.history import History
@@ -26,6 +27,7 @@ from supcleaner.gui.uninstall_page import UninstallPage
 from supcleaner.gui.history_page import HistoryPage
 from supcleaner.gui.settings_page import SettingsPage
 from supcleaner.gui import theme
+from supcleaner.gui.welcome import WelcomeDialog
 from supcleaner.gui.workers import running, wait_all
 
 
@@ -119,6 +121,24 @@ class MainWindow(QMainWindow):
             b = QPushButton("Relancer en administrateur")
             b.clicked.connect(self._elevate)
             sb.addPermanentWidget(b)
+        self._version = ""
+        self.btn_version = QPushButton(); self.btn_version.setObjectName("primary"); self.btn_version.hide()
+        self.btn_version.setToolTip("Ouvre la page de téléchargement dans le navigateur")
+        self.btn_version.clicked.connect(lambda: newversion.open_page(self._version))
+        sb.addPermanentWidget(self.btn_version)
+        self.prefs.new_version.connect(self._announce)
+
+    def start(self) -> bool:
+        """Après l'affichage : avertissement au premier lancement, puis nouvelle version. False : quitter."""
+        if not self.settings.welcomed and WelcomeDialog(self.settings, self).exec() != WelcomeDialog.Accepted:
+            return False
+        self.prefs.check_version_at_start()
+        return True
+
+    def _announce(self, version: str) -> None:
+        self._version = version
+        self.btn_version.setText(f"Version {version} disponible")
+        self.btn_version.show()
 
     def _add(self, label: str, page: QWidget) -> QListWidgetItem:
         it = QListWidgetItem(label)

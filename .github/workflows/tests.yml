@@ -1,5 +1,5 @@
 # À chaque envoi : toutes les vérifications sur un vrai Windows, puis création et autotest du .exe.
-# À chaque étiquette de version (v0.12.0) : le zip est aussi publié dans une « release » en brouillon.
+# À chaque étiquette de version (v0.14.0) : le zip est aussi publié dans une « release » en brouillon.
 name: Tests
 on:
   push:
@@ -22,6 +22,10 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: requirements*.txt
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: L'étiquette doit porter le numéro de l'application
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(python -c 'import supcleaner; print(supcleaner.__version__)')"
       - run: python -m pip install -r requirements-dev.txt
       - run: python tools/check.py
         env:

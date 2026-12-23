@@ -75,6 +75,8 @@ def main() -> int:
     theme.apply(app, Settings.load().theme)
     w = MainWindow(is_admin())
     w.show()
+    if not w.start():
+        return 0
     code = app.exec()
     if w.still_running():
         # Python attendrait la fin des outils Windows interrogés (plusieurs minutes parfois) : fenêtre
