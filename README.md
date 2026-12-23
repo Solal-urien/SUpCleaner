@@ -174,6 +174,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | Nouveau nom : SUpCleaner (SCleaner jusqu'à la 0.12, déjà pris par un autre logiciel) ; réglages, historique et sauvegardes repris au premier lancement | ✅ 0.13.0 |
 | | Sans droits administrateur : plus de faux « TPM absente » ni « protection désactivée », bilan signalé comme partiel ; versions des bibliothèques lues dans l'exécutable | ✅ 0.13.1 |
 | | L'exécutable demande les droits administrateur dès le double-clic (refus : mode limité) ; fermeture immédiate même pendant un bilan ; création de l'exe : message clair si l'ancien est encore ouvert | ✅ 0.13.2 |
+| | Tests isolés du PC : ils ne lisent ni ne suppriment jamais les vrais dossiers ou le vrai registre (échec vu sur GitHub Actions) | ✅ 0.13.3 |
 
 ## Sauvegardes et retours en arrière
 

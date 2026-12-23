@@ -23,3 +23,4 @@ VIEW32                       # constante publique (vue 32 bits du registre)
 isolated_env                 # fixture pytest « autouse », appelée par pytest
 _prog                        # référence gardée exprès : évite la destruction du relais Qt
 no_real_process  # tests/conftest.py : fixture pytest « autouse », appelée par pytest avant chaque test
+isolated_pc      # idem

@@ -1,6 +1,8 @@
 """Outils partagés par les tests."""
 import os
+import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -30,6 +32,54 @@ def no_real_process(monkeypatch):
     échouer les tests. Un test qui veut un programme « ouvert » remplit lui-même Context._procs."""
     from supcleaner.cleaning.base import Context
     monkeypatch.setattr(Context, "running_processes", lambda self: self._procs or set())
+
+
+# Dossiers personnels, partagés et de programmes : chaque test reçoit un faux PC vide
+PC_DIRS = {"LOCALAPPDATA": "local", "APPDATA": "roaming", "PROGRAMDATA": "programdata", "PUBLIC": "public",
+           "USERPROFILE": "profile", "ProgramFiles": "pf", "ProgramFiles(x86)": "pf86"}
+
+
+@pytest.fixture(autouse=True)
+def isolated_pc(monkeypatch, tmp_path_factory):
+    """Aucun test ne lit ni ne supprime les vrais fichiers du PC.
+
+    Constaté sur GitHub Actions : un test trouvait le vrai raccourci de Firefox sur le Bureau public.
+    Deux protections : les dossiers de Windows pointent vers un dossier temporaire vide, et les
+    fonctions de suppression refusent tout ce qui est hors du dossier temporaire ou du faux registre.
+    """
+    from supcleaner.core import fs, registry
+    pc = tmp_path_factory.mktemp("pc")
+    for var, sub in PC_DIRS.items():
+        (pc / sub).mkdir()
+        monkeypatch.setenv(var, str(pc / sub))
+
+    allowed = [os.path.normcase(os.path.realpath(d)) for d in (tempfile.gettempdir(), tmp_path_factory.getbasetemp())]
+
+    def guarded(real):
+        def call(path, *args, **kwargs):
+            # dossier parent résolu, mais pas l'élément lui-même : un lien est jugé là où il se trouve
+            plain = str(path).removeprefix("\\\\?\\")
+            where = os.path.normcase(os.path.realpath(os.path.dirname(os.path.abspath(plain))))
+            if not any(where == a or where.startswith(a + os.sep) for a in allowed):
+                pytest.fail(f"un test a voulu supprimer un vrai fichier : {path}")
+            return real(path, *args, **kwargs)
+        return call
+
+    real_run, real_delete_tree = subprocess.run, registry.Registry.delete_tree
+
+    def delete_tree(self, hive, path, *args, **kwargs):
+        if subprocess.run is real_run:       # un test qui simule reg.exe peut vérifier la commande
+            refuse(self, hive, path)
+        return real_delete_tree(self, hive, path, *args, **kwargs)
+
+    def refuse(self, hive, path, *args, **kwargs):
+        pytest.fail(f"un test a voulu modifier le vrai registre : {hive}, {path}")
+
+    for name in ("delete_file", "send_to_recycle_bin"):
+        monkeypatch.setattr(fs, name, guarded(getattr(fs, name)))
+    monkeypatch.setattr(registry.Registry, "delete_tree", delete_tree)
+    for name in ("delete_value", "set_string", "set_binary"):
+        monkeypatch.setattr(registry.Registry, name, refuse)       # FakeRegistry a ses propres versions
 
 
 # ---------------------------------------------------------------------------
