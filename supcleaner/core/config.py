@@ -24,6 +24,7 @@ class Settings:
     theme: str = "dark"
     winapp2_enabled: bool = True     # règles communautaires (si le fichier est téléchargé)
     check_new_version: bool = True   # annonce des nouvelles versions (une question par jour à GitHub)
+    window: str = ""                 # taille et position de la fenêtre (vide : plein écran)
     welcomed: bool = False           # avertissement du premier lancement déjà lu
 
     # --- persistance -------------------------------------------------------

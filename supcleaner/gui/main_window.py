@@ -4,10 +4,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Slot
+from PySide6.QtCore import QByteArray, Qt, Slot
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QScrollArea, QLineEdit, QListWidget, QListWidgetItem,
-                               QMainWindow, QMessageBox, QProgressBar, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+                               QMainWindow, QMessageBox, QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from supcleaner import APP_NAME, __version__
 from supcleaner.core import newversion, updater
@@ -56,7 +56,15 @@ class MainWindow(QMainWindow):
         body = QVBoxLayout(); body.setContentsMargins(0, 0, 0, 8); body.setSpacing(0)
         line = QHBoxLayout(); line.setContentsMargins(24, 0, 24, 0); line.addWidget(self.busy_bar)
         body.addWidget(self.stack, 1); body.addLayout(line)
-        h.addWidget(self.nav); h.addLayout(body, 1)
+        # Mise à jour : en haut à gauche, visible quelle que soit la taille de la fenêtre
+        self.btn_version = QPushButton(); self.btn_version.setObjectName("primary"); self.btn_version.hide()
+        self.btn_version.clicked.connect(self._update)
+        # Largeur imposée par le menu, jamais par le texte : une grande police ne pousse pas la fenêtre
+        self.btn_version.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        side = QVBoxLayout(); side.setSpacing(0)
+        top = QVBoxLayout(); top.setContentsMargins(8, 8, 8, 0); top.addWidget(self.btn_version)
+        side.addLayout(top); side.addWidget(self.nav, 1)
+        h.addLayout(side); h.addLayout(body, 1)
         self.setCentralWidget(central)
 
         self.cleaner = CleanerPage(self.settings, self.history, is_admin)
@@ -136,10 +144,14 @@ class MainWindow(QMainWindow):
             sb.addPermanentWidget(b)
         self._version = ""
         self._staging: Path | None = None        # nouvelle version prête à être installée
-        self.btn_version = QPushButton(); self.btn_version.setObjectName("primary"); self.btn_version.hide()
-        self.btn_version.clicked.connect(self._update)
-        sb.addPermanentWidget(self.btn_version)
         self.prefs.new_version.connect(self._announce)
+
+    def reveal(self) -> None:
+        """Affiche la fenêtre comme elle a été laissée ; en plein écran la première fois."""
+        saved = QByteArray.fromBase64(self.settings.window.encode("ascii", errors="ignore"))
+        if saved.isEmpty() or not self.restoreGeometry(saved):       # Qt ramène la fenêtre dans l'écran
+            self.setWindowState(Qt.WindowMaximized)
+        self.show()
 
     def start(self) -> bool:
         """Après l'affichage : avertissement au premier lancement, puis nouvelle version. False : quitter."""
@@ -164,7 +176,7 @@ class MainWindow(QMainWindow):
         """Le bouton dit ce qu'il fait : installer (exécutable) ou ouvrir la page (sources)."""
         if updater.app_folder() is None:
             return f"Version {self._version} disponible"
-        return f"Mettre à jour vers la version {self._version}"
+        return f"Mettre à jour ({self._version})"
 
     # ----------------------------------------------------------------- mise à jour de SUpCleaner
     def _update(self) -> None:
@@ -200,7 +212,7 @@ class MainWindow(QMainWindow):
     def _update_ready(self, staging: Path) -> None:
         self._staging = staging
         self.btn_version.setEnabled(True)
-        self.btn_version.setText("Redémarrer pour terminer la mise à jour")
+        self.btn_version.setText("Terminer la mise à jour")
         if not self._working():
             self._install_update()
 
@@ -286,6 +298,8 @@ class MainWindow(QMainWindow):
             if hasattr(page, "cancel") and hasattr(page.cancel, "set"):
                 page.cancel.set()
             wait_all(page)
+        self.settings.window = bytes(self.saveGeometry().toBase64().data()).decode("ascii")
+        self.settings.save()
         super().closeEvent(ev)
 
     def _working_pages(self) -> tuple[QWidget, ...]:

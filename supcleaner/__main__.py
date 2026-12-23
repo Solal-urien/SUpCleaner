@@ -13,7 +13,7 @@ from supcleaner.core import updater
 from supcleaner.core.config import Settings
 from supcleaner.core.shortcut import APP_ID, ICON
 from supcleaner.gui.main_window import MainWindow
-from supcleaner.gui import theme
+from supcleaner.gui import french, theme
 
 
 def _fix_shortcuts_later() -> None:
@@ -48,6 +48,7 @@ def self_test() -> int:
     from supcleaner.cleaning.file_rules import RULES_DIR
     rules = [yaml.safe_load(p.read_text(encoding="utf-8")) for p in RULES_DIR.glob("*.yaml")]
     checks = {
+        "boutons en français": french.install(app),
         "règles de nettoyage": len(rules) >= 2 and all(rules),
         "icône": not QIcon(str(ICON)).pixmap(32, 32).isNull(),
         "coche SVG": not QIcon(str(Path(theme.__file__).with_name("check.svg"))).pixmap(16, 16).isNull(),
@@ -84,9 +85,11 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setWindowIcon(QIcon(str(ICON)))
+    if not french.install(app):
+        logmod.log.warning("Traduction française de Qt introuvable")
     theme.apply(app, Settings.load().theme)
     w = MainWindow(is_admin())
-    w.show()
+    w.reveal()
     _clean_update_later()
     if not w.start():
         return 0

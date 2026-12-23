@@ -40,6 +40,7 @@ supcleaner/gui/common.py
 supcleaner/gui/disk_page.py
 supcleaner/gui/duplicates_page.py
 supcleaner/gui/extensions_page.py
+supcleaner/gui/french.py
 supcleaner/gui/health_page.py
 supcleaner/gui/history_chart.py
 supcleaner/gui/history_page.py
@@ -108,6 +109,7 @@ tests/test_v0163.py
 tests/test_v0164.py
 tests/test_v0165.py
 tests/test_v0166.py
+tests/test_v0170.py
 tests/test_v04.py
 tests/test_v05.py
 tests/test_winapp2.py

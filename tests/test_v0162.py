@@ -66,7 +66,7 @@ def test_update_button_says_what_it_does(window, monkeypatch, tmp_path):
     assert window.btn_version.text() == "Version 9.9.9 disponible"
     monkeypatch.setattr(updater, "app_folder", lambda: tmp_path)
     window._announce("9.9.9")
-    assert window.btn_version.text() == "Mettre à jour vers la version 9.9.9"
+    assert window.btn_version.text() == "Mettre à jour (9.9.9)"
 
 
 # ------------------------------------------------------------------ Rapport anonymisé

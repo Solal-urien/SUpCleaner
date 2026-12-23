@@ -145,7 +145,7 @@ class SettingsPage(QWidget):
     def _version_found(self, res: newversion.Result) -> None:
         if res.newer:
             self.upd_status.setText(f"Version installée : {__version__}. Version {res.newer} disponible : "
-                                    "bouton bleu en bas de la fenêtre.")
+                                    "bouton bleu en haut à gauche.")
             self.new_version.emit(res.newer)
 
     def _version_check(self) -> None:

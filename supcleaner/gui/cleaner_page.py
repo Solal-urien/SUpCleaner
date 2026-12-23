@@ -85,6 +85,8 @@ class CleanerPage(QWidget):
         b_none.clicked.connect(lambda: self.apply_selection(lambda r: False))
         row.addWidget(b_rec); row.addWidget(b_none)
         row.addStretch()
+        lay.addLayout(row)
+        row = QHBoxLayout(); row.addStretch()        # deux lignes : la fenêtre tient sur un petit écran
         self.btn_report = QPushButton("Exporter le rapport"); self.btn_report.setEnabled(False)
         self.btn_report.setToolTip("Statistiques anonymisées de la dernière analyse (sans chemins ni noms de fichiers)")
         self.btn_report.clicked.connect(self.export_report)

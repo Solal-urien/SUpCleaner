@@ -22,7 +22,7 @@ Nettoyeur et optimiseur pour Windows 11, gratuit et sans publicité, écrit en P
 
 Prévu pour Windows 11. Windows 10 (1809 ou plus récent) devrait convenir mais n'est pas testé.
 
-**Mise à jour.** Quand une version plus récente existe, un bouton apparaît en bas de la fenêtre. Il télécharge le zip,
+**Mise à jour.** Quand une version plus récente existe, un bouton apparaît en haut à gauche. Il télécharge le zip,
 contrôle son empreinte, vérifie que la nouvelle version démarre, puis remplace le dossier et rouvre SUpCleaner. En cas
 d'échec, l'ancienne version reste en place. Ne range pas d'autres fichiers dans le dossier de SUpCleaner : la mise à
 jour automatique serait refusée pour ne pas les déplacer.
@@ -60,7 +60,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v0.16.6; git push origin v0.16.6
+git tag v1.0.0; git push origin v1.0.0
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -206,6 +206,8 @@ et sa page dans `gui/`, sur le même modèle.
 | | Test de mutation dans une copie temporaire : le projet n'est plus modifié pendant qu'il tourne | ✅ 0.16.4 |
 | | Test de mutation : score juste sous Windows (accents) ; mise à jour testée plus à fond (limites de taille, place libre, lancement réel) | ✅ 0.16.5 |
 | | Redémarrage conseillé au moins une fois par semaine (source : NSA, 2023) ; SolidDocuments n'est plus proposé comme reste | ✅ 0.16.6 |
+| | Fenêtre en plein écran au premier lancement, puis comme elle a été laissée ; bouton de mise à jour en haut à gauche ; boutons « Oui », « Non » et « Annuler » en français | ✅ 0.17.0 |
+| | **Première version stable** : nettoyage, Corbeille, démarrage, réparation de Windows et mise à jour en un clic essayés sur deux PC | ✅ 1.0.0 |
 
 ## Sauvegardes et retours en arrière
 

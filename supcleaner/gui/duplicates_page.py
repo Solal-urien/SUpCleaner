@@ -86,6 +86,8 @@ class DuplicatesPage(QWidget):
         b = QPushButton("Appliquer"); b.clicked.connect(self._auto); row.addWidget(b)
         b = QPushButton("Tout désélectionner"); b.clicked.connect(lambda: self._set_all(False)); row.addWidget(b)
         row.addStretch()
+        lay.addLayout(row)
+        row = QHBoxLayout(); row.addStretch()        # deux lignes : la fenêtre tient sur un petit écran
         b = QPushButton("Ouvrir l'emplacement"); b.clicked.connect(self._open); row.addWidget(b)
         self.btn_del = QPushButton("Mettre à la Corbeille (99999, 999.9 Go)"); self.btn_del.setObjectName("danger")
         self.btn_del.setMinimumWidth(self.btn_del.sizeHint().width())   # largeur du texte le plus long, fixe
