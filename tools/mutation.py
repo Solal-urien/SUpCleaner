@@ -13,6 +13,7 @@ modification) est écrit dans mutation-report.md, à la racine du projet.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import signal
 import subprocess  # nosec B404
@@ -57,6 +58,12 @@ def venv_config(cfg: Path, python: str = PY) -> Path:
     out = Path(tempfile.gettempdir()) / f"supcleaner-{cfg.name}"
     out.write_text(text, encoding="utf-8")
     return out
+
+
+def utf8_env() -> dict[str, str]:
+    """cosmic-ray lit la sortie des tests en UTF-8. Sous Windows, Python l'écrit par défaut dans l'encodage du
+    système : au premier accent d'un test en échec, le mutant était classé « incompétent » au lieu de « tué »."""
+    return dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
 
 
 def copy_project(dest: Path, root: Path = ROOT) -> Path:
@@ -114,7 +121,7 @@ def run_one(cfg: Path, project: Path) -> tuple[str, Counter, list[tuple[str, int
     log = Path(tempfile.gettempdir()) / f"supcleaner-{cfg.stem}.log"
     with open(log, "w", encoding="utf-8") as out:
         proc = subprocess.Popen([PY, "-m", "cosmic_ray.cli", "exec", conf, str(db)], cwd=project,  # nosec B603
-                                stdout=out, stderr=subprocess.STDOUT)
+                                env=utf8_env(), stdout=out, stderr=subprocess.STDOUT)
     try:
         while proc.poll() is None:
             time.sleep(3)

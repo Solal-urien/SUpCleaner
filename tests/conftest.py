@@ -86,6 +86,20 @@ def isolated_pc(monkeypatch, tmp_path_factory):
         monkeypatch.setattr(registry.Registry, name, refuse)       # FakeRegistry a ses propres versions
 
 
+@pytest.fixture
+def installed(tmp_path, monkeypatch):
+    """Application « installée », lancée depuis son exécutable."""
+    from supcleaner.core import updater as up
+    folder = tmp_path / "SUpCleaner"
+    (folder / "_internal").mkdir(parents=True)
+    (folder / "SUpCleaner.exe").write_text("vieux", encoding="utf-8")
+    (folder / "_internal" / "disparu.dll").write_text("vieux", encoding="utf-8")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(folder / "SUpCleaner.exe"))
+    monkeypatch.setattr(up, "_self_test", lambda exe: None)
+    return up.app_folder()
+
+
 # ---------------------------------------------------------------------------
 # Hypothesis (tests par propriétés)
 #   profil « supcleaner » (défaut) : déterministe, mêmes cas à chaque exécution

@@ -3,7 +3,7 @@
 module-path = "supcleaner/core/updater.py"
 timeout = 60.0
 excluded-modules = []
-test-command = "python -m pytest -x -q -p no:cacheprovider tests/test_v0160.py"
+test-command = "python -m pytest -x -q -p no:cacheprovider tests/test_v0160.py tests/test_v0163.py tests/test_v0165.py"
 
 [cosmic-ray.distributor]
 name = "local"
