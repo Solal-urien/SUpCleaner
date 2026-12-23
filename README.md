@@ -172,6 +172,8 @@ et sa page dans `gui/`, sur le même modèle.
 | | Tests indépendants des programmes ouverts sur le PC | ✅ 0.11.4 |
 | | Recherche commune à toutes les pages (Ctrl+F), pages sans choix à faire chargées seules (F5 pour relire), pilotes facultatifs dans le bilan, désinstalleur disparu géré, exécutable Windows, licence MIT, tests automatiques GitHub | ✅ 0.12.0 |
 | | Nouveau nom : SUpCleaner (SCleaner jusqu'à la 0.12, déjà pris par un autre logiciel) ; réglages, historique et sauvegardes repris au premier lancement | ✅ 0.13.0 |
+| | Sans droits administrateur : plus de faux « TPM absente » ni « protection désactivée », bilan signalé comme partiel ; versions des bibliothèques lues dans l'exécutable | ✅ 0.13.1 |
+| | L'exécutable demande les droits administrateur dès le double-clic (refus : mode limité) ; fermeture immédiate même pendant un bilan ; création de l'exe : message clair si l'ancien est encore ouvert | ✅ 0.13.2 |
 
 ## Sauvegardes et retours en arrière
 

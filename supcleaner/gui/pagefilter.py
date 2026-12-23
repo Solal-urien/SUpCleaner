@@ -6,7 +6,7 @@ Une page qui a son propre filtre (Nettoyage) fournit set_filter(texte) et garde 
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, Slot
 from PySide6.QtWidgets import QTableWidget, QTreeWidget, QTreeWidgetItem, QWidget
 
 from supcleaner.core import textsearch
@@ -33,7 +33,8 @@ class PageFilter(QObject):
             for sig in (m.rowsInserted, m.rowsRemoved, m.layoutChanged, m.dataChanged, m.modelReset):
                 sig.connect(self._later)
 
-    def _later(self, *_args) -> None:
+    @Slot()      # emplacement déclaré : Qt n'a pas à le retrouver par son nom pendant la fermeture
+    def _later(self) -> None:
         if self.text:
             self.timer.start()
 
@@ -47,6 +48,7 @@ class PageFilter(QObject):
         else:
             self.apply()
 
+    @Slot()
     def apply(self) -> None:
         for t in self.tables:
             for r in range(t.rowCount()):

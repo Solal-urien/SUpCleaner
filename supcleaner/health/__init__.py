@@ -239,7 +239,8 @@ def security_checks(d: dict, is_admin: bool) -> list[Check]:
     tpm = d.get("Tpm") if isinstance(d.get("Tpm"), dict) else None
     about_tpm = ("La puce TPM est un coffre-fort matériel : elle garde les clés de chiffrement, de Windows "
                  "Hello et de BitLocker à l'abri des programmes.")
-    if tpm is None:
+    # Sans droits administrateur, Get-Tpm peut répondre « absente » au lieu d'une erreur : on ne conclut pas
+    if tpm is None or not (tpm.get("Present") or is_admin):
         out.append(Check(S, "Puce de sécurité (TPM)", "unknown", "non lue", "" if is_admin else need, about_tpm,
                          MICROSOFT))
     elif not tpm.get("Present"):
@@ -438,12 +439,13 @@ def image_check(state: str | None, is_admin: bool) -> Check:
                  "repair" if is_admin else "")
 
 
-def restore_check(status: tuple[bool, str] | None, points: list, now: datetime) -> Check:
+def restore_check(status: tuple[bool, str] | None, points: list, now: datetime, is_admin: bool = True) -> Check:
     about = ("Un point de restauration permet de revenir à l'état d'avant une installation ou un réglage "
              "qui pose problème (vos documents ne sont pas touchés).")
     name, W = "Points de restauration", "Windows"
     if status is None:
-        return Check(W, name, "unknown", "non lus", about=about, basis=SUPCLEANER)
+        return Check(W, name, "unknown", "non lus",
+                     "" if is_admin else "Lancez SUpCleaner en administrateur pour vérifier ce point.", about, SUPCLEANER)
     protected, letter = status
     if not protected:
         return Check(W, name, "warn", f"protection désactivée sur {letter}:",
@@ -638,7 +640,7 @@ def collect(is_admin: bool, progress: Callable[[str], None] | None = None,
         "drivers": ("pilotes", drivers.problems),
         "optional": ("pilotes facultatifs de Windows Update", drivers.available_updates),
         "software": ("logiciels à mettre à jour", lambda: (software.list_upgrades(), software.load_ignored())),
-        "restore": ("points de restauration", lambda: (restore.status(), restore.list_points())),
+        "restore": ("points de restauration", lambda: (restore.status(), restore.list_points()) if is_admin else (None, [])),
         "local": ("espace disque, mémoire et fichiers temporaires", _local),
     }
     raw: dict[str, object] = {}
@@ -678,7 +680,7 @@ def build(raw: dict, errors: dict, is_admin: bool, now: datetime) -> list[Check]
                else _unknown("Mises à jour", "Pilotes facultatifs", errors.get("optional", "?")))
     if "restore" in raw:
         st, pts = raw["restore"]
-        out.append(restore_check(st, pts, now))
+        out.append(restore_check(st, pts, now, is_admin))
     else:
         out.append(_unknown("Windows", "Points de restauration", errors.get("restore", "?")))
     loc = raw.get("local")
@@ -711,8 +713,8 @@ SHAREABLE = {"Démarrage sécurisé", "Puce de sécurité (TPM)", "Intégrité d
              "Redémarrage en attente"}
 
 
-def save_last(checks: list[Check], when: datetime | None = None) -> None:
-    data = {"date": (when or datetime.now()).isoformat(timespec="minutes"), "score": score(checks),
+def save_last(checks: list[Check], when: datetime | None = None, is_admin: bool = True) -> None:
+    data = {"date": (when or datetime.now()).isoformat(timespec="minutes"), "score": score(checks), "admin": is_admin,
             "checks": [{"category": c.category, "name": c.name, "level": c.level}
                        | ({"state": c.value} if c.name in SHAREABLE else {}) for c in checks]}
     from supcleaner.core import fs

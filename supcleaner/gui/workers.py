@@ -88,6 +88,10 @@ def start(parent: QObject, fn: Callable, *args, on_done: Callable | None = None,
     return w
 
 
+def running(parent: QObject) -> bool:
+    return any(entry[0].isRunning() for entry in parent.__dict__.get("_threads", []))
+
+
 def wait_all(parent: QObject, ms: int = 3000) -> None:
     """À la fermeture : laisse finir les tâches en cours."""
     for entry in parent.__dict__.get("_threads", []):

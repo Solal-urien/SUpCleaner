@@ -61,6 +61,11 @@ class RestorePage(LazyPage):
                 btn.setEnabled(False); btn.setToolTip("Nécessite les droits administrateur")
 
     def refresh(self) -> None:
+        if not self.is_admin:       # Windows ne donne ni l'état ni la liste : ne pas afficher « désactivée »
+            self.prot.setText("Protection du système : non lue")
+            self.status.setText("Relancez SUpCleaner en administrateur (bouton en bas de la fenêtre) pour lire "
+                                "les points de restauration.")
+            return
         self.status.setText("Lecture des points de restauration…")
         workers.start(self, lambda: (restore.status(), restore.list_points()),
                       on_done=self._loaded_points, on_error=self._error)

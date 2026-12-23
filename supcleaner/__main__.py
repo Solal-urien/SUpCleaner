@@ -1,11 +1,13 @@
 """Point d'entrée : python -m supcleaner  (ajoute --admin pour demander l'élévation)."""
+import logging
+import os
 import sys
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from supcleaner import APP_NAME
-from supcleaner.core.admin import is_admin, relaunch_as_admin
+from supcleaner.core.admin import is_admin, relaunch_as_admin, wants_admin
 from supcleaner.core import log as logmod
 from supcleaner.core.config import Settings
 from supcleaner.core.shortcut import APP_ID, ICON
@@ -32,7 +34,6 @@ def self_test() -> int:
     Lancé par tools/build_exe.py sur l'exécutable fini, sans afficher de fenêtre : un fichier oublié
     (règles, icône, coche SVG) ne se verrait sinon que chez l'utilisateur. Code 0 si tout va bien.
     """
-    import os
     from pathlib import Path
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     app = QApplication(sys.argv[:1])
@@ -61,9 +62,9 @@ def main() -> int:
             return 1
     logmod.install_qt_handler()
     logmod.log.info(f"{logmod.start_message()} administrateur : {is_admin()}")
-    if "--admin" in sys.argv and not is_admin():
+    if wants_admin(sys.argv) and not is_admin():
         if relaunch_as_admin():
-            return 0
+            return 0            # demande refusée : on continue en mode limité
     if sys.platform == "win32":  # icône propre dans la barre des tâches
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
@@ -74,7 +75,14 @@ def main() -> int:
     theme.apply(app, Settings.load().theme)
     w = MainWindow(is_admin())
     w.show()
-    return app.exec()
+    code = app.exec()
+    if w.still_running():
+        # Python attendrait la fin des outils Windows interrogés (plusieurs minutes parfois) : fenêtre
+        # fermée mais processus encore là, exe verrouillé. closeEvent a déjà demandé l'arrêt et patienté.
+        logmod.log.info("Fermeture : tâche de fond abandonnée")
+        logging.shutdown()
+        os._exit(code)
+    return code
 
 
 if __name__ == "__main__":

@@ -93,6 +93,8 @@ tests/test_v010.py
 tests/test_v0113.py
 tests/test_v0120.py
 tests/test_v0130.py
+tests/test_v0131.py
+tests/test_v0132.py
 tests/test_v04.py
 tests/test_v05.py
 tests/test_winapp2.py

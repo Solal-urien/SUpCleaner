@@ -122,7 +122,8 @@ class HealthPage(QWidget):
                 when = datetime.fromisoformat(last["date"]).strftime("%d/%m/%Y à %H:%M")
             except (KeyError, ValueError):
                 when = "?"
-            self.counts.setText(f"Dernier bilan : {last['score']}/100, le {when}.")
+            self.counts.setText(f"Dernier bilan : {last['score']}/100, le {when}"
+                                + (" (partiel, sans droits administrateur)." if last.get("admin") is False else "."))
 
     def run(self) -> None:
         self.btn_run.setEnabled(False); self.busy.show()
@@ -144,10 +145,12 @@ class HealthPage(QWidget):
         self._score_style(color.name())
         self.verdict.setText(health.verdict(s, checks))
         self.counts.setText(summarize(checks) + " ; les informations (ℹ) ne comptent pas dans la note.")
-        self.status.setText(f"Bilan du {datetime.now():%d/%m/%Y à %H:%M}.")
+        self.status.setText(f"Bilan du {datetime.now():%d/%m/%Y à %H:%M}."
+                            + ("" if self.is_admin else " Bilan partiel : relancez en administrateur (bouton en bas "
+                               "de la fenêtre) pour lire les points « non lus »."))
         self._fill(checks)
         try:
-            health.save_last(checks)
+            health.save_last(checks, is_admin=self.is_admin)
         except OSError:
             pass
 

@@ -26,7 +26,7 @@ from supcleaner.gui.uninstall_page import UninstallPage
 from supcleaner.gui.history_page import HistoryPage
 from supcleaner.gui.settings_page import SettingsPage
 from supcleaner.gui import theme
-from supcleaner.gui.workers import wait_all
+from supcleaner.gui.workers import running, wait_all
 
 
 class MainWindow(QMainWindow):
@@ -170,13 +170,21 @@ class MainWindow(QMainWindow):
             gamemode.stop()
         if self.cleaner.ctx:
             self.cleaner.ctx.cancel.set()
-        for page in (self.cleaner, self.prefs, self.startup, self.extensions, self.uninstall, self.disk, self.dups,
-                     self.restore, self.hardware, self.optimize, self.wipe, self.perf, self.game,
-                     self.software, self.drivers, self.orphans, self.health):
+        for page in self._working_pages():
             if hasattr(page, "cancel") and hasattr(page.cancel, "set"):
                 page.cancel.set()
             wait_all(page)
         super().closeEvent(ev)
+
+    def _working_pages(self) -> tuple[QWidget, ...]:
+        """Pages qui peuvent avoir une tâche de fond."""
+        return (self.cleaner, self.prefs, self.startup, self.extensions, self.uninstall, self.disk, self.dups,
+                self.restore, self.hardware, self.optimize, self.wipe, self.perf, self.game,
+                self.software, self.drivers, self.orphans, self.health)
+
+    def still_running(self) -> bool:
+        """Une tâche de fond d'une page tourne-t-elle encore (après l'attente de closeEvent) ?"""
+        return any(running(page) for page in self._working_pages())
 
     def _recover_game_mode(self, sb) -> None:
         """SUpCleaner fermé brutalement pendant le mode jeu : reprendre les programmes suspendus."""

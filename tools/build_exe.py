@@ -37,9 +37,27 @@ def version_text(version: str) -> str:
     return VERSION_FILE.format(t=numbers, v=version)
 
 
+def locked_file(folder: Path) -> Path | None:
+    """Premier programme du dossier que Windows refuse d'ouvrir en écriture : il est en cours d'utilisation."""
+    for p in sorted(folder.rglob("*")):
+        if p.suffix.lower() in (".exe", ".pyd", ".dll"):
+            try:
+                with p.open("r+b"):
+                    pass
+            except PermissionError:
+                return p
+    return None
+
+
 def main() -> int:
     print(f"SUpCleaner {__version__}, Python {sys.version.split()[0]}")
     build, dist = ROOT / "build", ROOT / "dist"
+    busy = locked_file(dist / "SUpCleaner")
+    if busy:                   # vérifié avant de toucher à quoi que ce soit
+        print(f"ÉCHEC : l'exécutable précédent est encore ouvert ({busy.name} est verrouillé).\n"
+              "Ferme SUpCleaner, ou termine « SUpCleaner » dans le Gestionnaire des tâches (Ctrl+Maj+Échap), "
+              "puis relance cette commande.")
+        return 1
     build.mkdir(exist_ok=True)
     (build / "version.txt").write_text(version_text(__version__), encoding="utf-8")
 

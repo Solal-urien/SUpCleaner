@@ -11,7 +11,7 @@ import sys
 import time
 from collections import Counter
 from datetime import datetime
-from importlib import metadata
+from importlib import import_module
 
 from supcleaner import __version__
 from supcleaner.core import log as logmod
@@ -19,10 +19,11 @@ from supcleaner.core.config import Settings
 from supcleaner.core.models import human_size
 
 
-def _ver(pkg: str) -> str:
+def _ver(module: str) -> str:
+    """Version lue dans le module chargé : l'exécutable n'embarque pas les fiches d'installation de pip."""
     try:
-        return metadata.version(pkg)
-    except metadata.PackageNotFoundError:
+        return str(import_module(module).__version__)
+    except (ImportError, AttributeError):
         return "absent"
 
 
@@ -85,7 +86,9 @@ def _self_tests(is_admin: bool) -> list[tuple[str, bool, str, float]]:
     return tests
 
 
-def _diag_restore() -> str:
+def _diag_restore(is_admin: bool = True) -> str:
+    if not is_admin:
+        return "non lus (droits administrateur nécessaires)"
     from supcleaner.system import restore
     protected, letter = restore.status()
     pts = restore.list_points()
@@ -140,7 +143,8 @@ def _diag_health(last: dict | None) -> list[str]:
     except (KeyError, ValueError):
         when = "?"
     checks = last.get("checks") or []
-    out = [f"- Note : {last.get('score')}/100, bilan du {when} ({len(checks)} vérifications)"]
+    out = [f"- Note : {last.get('score')}/100, bilan du {when} ({len(checks)} vérifications"
+           + (", partiel : sans droits administrateur)" if last.get("admin") is False else ")")]
     for lvl, label in (("bad", "À corriger"), ("warn", "À surveiller"), ("unknown", "Non vérifié")):
         names = [f"{c.get('category')} › {c.get('name')}" + (f" ({c['state']})" if c.get("state") else "")
                  for c in checks if c.get("level") == lvl]
@@ -159,7 +163,7 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
     add("## Environnement")
     add(f"- Windows {platform.release()} (build {platform.version()}), {platform.machine()}")
     add(f"- Python {sys.version.split()[0]} ({'exécutable' if getattr(sys, 'frozen', False) else 'environnement virtuel' if sys.prefix != sys.base_prefix else 'Python global'})")
-    add(f"- PySide6 {_ver('PySide6')}, psutil {_ver('psutil')}, PyYAML {_ver('PyYAML')}")
+    add(f"- PySide6 {_ver('PySide6')}, psutil {_ver('psutil')}, PyYAML {_ver('yaml')}")
     add(f"- Administrateur : {'oui' if is_admin else 'non'}")
     add("")
 
@@ -243,7 +247,7 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
 
     # --- Outils système (phase 4)
     add("## Système (points de restauration, disques, matériel)")
-    for title, fn in (("Points de restauration", _diag_restore), ("Disques", _diag_disks),
+    for title, fn in (("Points de restauration", lambda: _diag_restore(is_admin)), ("Disques", _diag_disks),
                       ("Matériel", _diag_hardware), ("Performances", _diag_perf)):
         try:
             add(f"- {title} : {fn()}")
