@@ -55,7 +55,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v0.14.0; git push origin v0.14.0
+git tag v0.15.0; git push origin v0.15.0
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -190,6 +190,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | L'exécutable demande les droits administrateur dès le double-clic (refus : mode limité) ; fermeture immédiate même pendant un bilan ; création de l'exe : message clair si l'ancien est encore ouvert | ✅ 0.13.2 |
 | | Tests isolés du PC : ils ne lisent ni ne suppriment jamais les vrais dossiers ou le vrai registre (échec vu sur GitHub Actions) | ✅ 0.13.3 |
 | | Avertissement au premier lancement ; annonce des nouvelles versions (GitHub, une fois par jour, désactivable) | ✅ 0.14.0 |
+| | Barre d'activité commune à toutes les pages ; page Démarrage de nouveau utilisable après une erreur de lecture | ✅ 0.15.0 |
 
 ## Sauvegardes et retours en arrière
 

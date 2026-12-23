@@ -5,7 +5,7 @@ import subprocess  # nosec B404
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QProgressBar,
+from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPlainTextEdit,
                                QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 from supcleaner.core.models import human_size
@@ -228,7 +228,7 @@ class _VolumesPage(LazyPage):
         return sel[0] if sel else None
 
     def _start_busy(self, on: bool) -> None:
-        self.progress.setVisible(on); self.btn_cancel.setVisible(on)
+        self.btn_cancel.setVisible(on)
         self.btn_go.setEnabled(not on)
 
 
@@ -248,7 +248,6 @@ class OptimizePage(_VolumesPage):
         self._build_table(lay, ["Opération"])
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(140)
         lay.addWidget(self.log)
-        self.progress = QProgressBar(); self.progress.setRange(0, 0); self.progress.hide(); lay.addWidget(self.progress)
         row = QHBoxLayout()
         b = QPushButton("Actualiser"); b.clicked.connect(self.refresh); row.addWidget(b)
         b = QPushButton("Ouvrir « Optimiser les lecteurs »"); b.clicked.connect(lambda: _open_tool(DFRGUI))
@@ -330,7 +329,6 @@ class WipePage(_VolumesPage):
         self._build_table(lay, ["Remarque"])
         self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
         lay.addWidget(self.status)
-        self.progress = QProgressBar(); self.progress.setRange(0, 0); self.progress.hide(); lay.addWidget(self.progress)
         row = QHBoxLayout()
         b = QPushButton("Actualiser"); b.clicked.connect(self.refresh); row.addWidget(b)
         row.addStretch()

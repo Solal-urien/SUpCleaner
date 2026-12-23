@@ -69,7 +69,12 @@ class StartupPage(LazyPage):
     def refresh(self) -> None:
         self.btn_refresh.setEnabled(False)
         self.status.setText("Lecture des éléments de démarrage et vérification des signatures…")
-        run_bg(self, st.collect, self._loaded_items, self.ms_tasks.isChecked(), self.win_svc.isChecked())
+        run_bg(self, st.collect, self._loaded_items, self.ms_tasks.isChecked(), self.win_svc.isChecked(),
+               on_error=self._failed)
+
+    def _failed(self, msg: str) -> None:
+        self.btn_refresh.setEnabled(True)
+        self.status.setText(f"Erreur : {msg}")
 
     def _loaded_items(self, res) -> None:
         self.items, errors = res

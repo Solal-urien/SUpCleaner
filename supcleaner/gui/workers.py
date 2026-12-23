@@ -24,6 +24,25 @@ class Worker(QObject):
             self.failed.emit(str(e))
 
 
+class Activity(QObject):
+    """Signale qu'une page commence ou termine une tâche visible (barre commune de la fenêtre)."""
+    changed = Signal()
+
+
+activity = Activity()
+
+
+def busy(page: QObject) -> bool:
+    """La page a-t-elle une tâche visible en cours ? (compté dans le fil principal uniquement)"""
+    return page.__dict__.get("_visible_tasks", 0) > 0
+
+
+def _count(page: QObject | None, step: int) -> None:
+    if page is not None:
+        page.__dict__["_visible_tasks"] = page.__dict__.get("_visible_tasks", 0) + step
+        activity.changed.emit()
+
+
 class Relay(QObject):
     """Exécute les fonctions de retour dans le fil principal (celui de l'interface).
 
@@ -33,15 +52,17 @@ class Relay(QObject):
     Les méthodes d'un QObject vivant dans le fil principal, elles, y sont exécutées.
     """
 
-    def __init__(self, on_done: Callable | None, on_error: Callable | None):
+    def __init__(self, on_done: Callable | None, on_error: Callable | None, page: QObject | None = None):
         super().__init__()
-        self.on_done, self.on_error = on_done, on_error
+        self.on_done, self.on_error, self.page = on_done, on_error, page
 
     def done(self, result) -> None:
+        _count(self.page, -1)       # avant la suite : elle peut afficher un message ou relancer une tâche
         if self.on_done:
             self.on_done(result)
 
     def error(self, msg) -> None:
+        _count(self.page, -1)
         if self.on_error:
             self.on_error(msg)
 
@@ -67,16 +88,18 @@ def run_in_thread(parent: QObject, worker: Worker) -> QThread:
 
 def start(parent: QObject, fn: Callable, *args, on_done: Callable | None = None,
           on_error: Callable | None = None, on_progress: Callable | None = None,
-          kwargs: dict | None = None, pass_progress: bool = False) -> Worker:
+          kwargs: dict | None = None, pass_progress: bool = False, show_busy: bool = True) -> Worker:
     """Lance fn(*args, **kwargs) en arrière-plan ; les retours s'exécutent dans le fil principal.
 
     pass_progress : ajoute progress=<émetteur> aux paramètres, pour que fn puisse
     publier son avancement (affiché par on_progress), avant le démarrage du thread.
+    show_busy : la barre commune défile tant que la tâche tourne (False : tâche discrète, ou
+    page qui affiche déjà un pourcentage).
     """
     w = Worker(fn, *args, **(kwargs or {}))
     if pass_progress:
         w.kwargs["progress"] = w.progress.emit
-    relay = Relay(on_done, on_error)  # créé ici, donc dans le fil principal
+    relay = Relay(on_done, on_error, parent if show_busy else None)  # créé ici, donc dans le fil principal
     w._relay = relay
     w.finished.connect(relay.done)
     w.failed.connect(relay.error)
@@ -84,6 +107,8 @@ def start(parent: QObject, fn: Callable, *args, on_done: Callable | None = None,
         prog = Relay(on_progress, None)
         w._prog = prog
         w.progress.connect(prog.done)
+    if show_busy:
+        _count(parent, 1)
     run_in_thread(parent, w)
     return w
 

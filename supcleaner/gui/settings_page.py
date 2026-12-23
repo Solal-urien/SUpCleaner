@@ -137,7 +137,7 @@ class SettingsPage(QWidget):
         """Appelé après l'avertissement du premier lancement, où la vérification peut être refusée."""
         self.upd.setChecked(self.s.check_new_version)
         if self.s.check_new_version:
-            workers.start(self, newversion.daily, on_done=self._version_found)
+            workers.start(self, newversion.daily, on_done=self._version_found, show_busy=False)
 
     def _version_found(self, res: newversion.Result) -> None:
         if res.newer:

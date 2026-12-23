@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
                                QMessageBox,
-                               QProgressBar, QPushButton, QTreeWidget, QTreeWidgetItem,
+                               QPushButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from supcleaner.cleaning import engine
@@ -69,9 +69,8 @@ class CleanerPage(QWidget):
         self.tree.itemChanged.connect(self._on_item_changed)
         lay.addWidget(self.tree, 1)
 
-        self.progress = QProgressBar(); self.progress.setRange(0, 0); self.progress.hide()
         self.status = QLabel(""); self.status.setObjectName("muted")
-        lay.addWidget(self.progress); lay.addWidget(self.status)
+        lay.addWidget(self.status)
 
         row = QHBoxLayout()
         self.sim = QCheckBox("Mode simulation (rien n'est supprimé)")
@@ -219,7 +218,7 @@ class CleanerPage(QWidget):
                                   "exactement ce que l'analyse a trouvé.")
 
     def _busy(self, on: bool) -> None:
-        self.progress.setVisible(on); self.btn_cancel.setVisible(on)
+        self.btn_cancel.setVisible(on)
         self.btn_scan.setEnabled(not on); self.tree.setEnabled(not on)
         self._update_clean_button(busy=on)
         self.btn_report.setEnabled(not on and bool(self.last_scan))

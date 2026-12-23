@@ -6,7 +6,7 @@ from datetime import date
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                                QTabWidget, QVBoxLayout)
 
 from supcleaner.core.models import human_size
@@ -43,7 +43,6 @@ class SoftwarePage(LazyPage):
         self.is_admin = is_admin
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(130)
         lay.addWidget(self.log)
-        self.progress = QProgressBar(); self.progress.setRange(0, 0); self.progress.hide(); lay.addWidget(self.progress)
         self.status = QLabel(); self.status.setObjectName("muted")
         self.status.setWordWrap(True); lay.addWidget(self.status)
         row = QHBoxLayout()
@@ -136,7 +135,7 @@ class SoftwarePage(LazyPage):
 
     def _busy(self, on: bool) -> None:
         self.upgrading = on
-        self.progress.setVisible(on); self.btn_cancel.setVisible(on)
+        self.btn_cancel.setVisible(on)
         self.btn_go.setEnabled(not on); self.btn_scan.setEnabled(not on); self.table.setEnabled(not on)
 
     def _upgrade(self) -> None:
@@ -217,7 +216,6 @@ class DriversPage(LazyPage):
         self.tabs.addTab(self.t_up, "Mises à jour proposées")
         self.tabs.addTab(self.t_pb, "Problèmes")
         self.tabs.addTab(self.t_inv, "Pilotes installés")
-        self.progress = QProgressBar(); self.progress.setRange(0, 0); self.progress.hide(); lay.addWidget(self.progress)
         self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
         lay.addWidget(self.status)
         row = QHBoxLayout()
@@ -239,7 +237,6 @@ class DriversPage(LazyPage):
         launch([MMC, os.path.join(SYS32, "devmgmt.msc")])
 
     def refresh(self) -> None:
-        self.progress.show()
         self.status.setText("Lecture des pilotes installés et des périphériques…")
 
         def local():
@@ -247,7 +244,6 @@ class DriversPage(LazyPage):
         workers.start(self, local, on_done=self._fill_local, on_error=self._error)
 
     def _error(self, msg: str) -> None:
-        self.progress.hide()
         self.status.setText(f"Erreur : {msg}")
 
     def _fill_local(self, res) -> None:
@@ -270,7 +266,6 @@ class DriversPage(LazyPage):
         workers.start(self, dv.available_updates, on_done=self._fill_updates, on_error=self._error)
 
     def _fill_updates(self, ups: list[dv.DriverUpdate]) -> None:
-        self.progress.hide()
         t = self.t_up; t.setSortingEnabled(False); t.setRowCount(len(ups))
         for r, u in enumerate(ups):
             fill_row(t, r, ["", u.title, u.category, u.provider,
@@ -293,16 +288,16 @@ class DriversPage(LazyPage):
                 f"• {u.title}" for u in chosen) + "\n\nUn point de restauration est conseillé avant (page "
                 "« Points de restauration »). L'écran peut clignoter pendant un pilote d'affichage.") != QMessageBox.Yes:
             return
-        self.progress.show(); self.btn_go.setEnabled(False)
+        self.btn_go.setEnabled(False)
         self.status.setText("Téléchargement et installation par Windows Update…")
 
         def done(res) -> None:
-            self.progress.hide(); self.btn_go.setEnabled(self.is_admin)
+            self.btn_go.setEnabled(self.is_admin)
             text, reboot = res
             self._after = f"Dernière installation : {text}." + (" Redémarrez le PC pour terminer." if reboot else "")
             self.refresh()
 
         def fail(m: str) -> None:
-            self.progress.hide(); self.btn_go.setEnabled(self.is_admin)
+            self.btn_go.setEnabled(self.is_admin)
             self.status.setText(f"Erreur : {m}")
         workers.start(self, dv.install, [u.id for u in chosen], on_done=done, on_error=fail)

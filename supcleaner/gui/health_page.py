@@ -78,7 +78,6 @@ class HealthPage(QWidget):
         lay.addLayout(top)
 
         self.status = QLabel(""); self.status.setObjectName("muted"); lay.addWidget(self.status)
-        self.busy = QProgressBar(); self.busy.setRange(0, 0); self.busy.hide(); lay.addWidget(self.busy)
 
         self.tree = QTreeWidget(); self.tree.setColumnCount(3)
         self.tree.setHeaderLabels(["Vérification", "État", "Critère"])
@@ -126,18 +125,18 @@ class HealthPage(QWidget):
                                 + (" (partiel, sans droits administrateur)." if last.get("admin") is False else "."))
 
     def run(self) -> None:
-        self.btn_run.setEnabled(False); self.busy.show()
+        self.btn_run.setEnabled(False)
         self.status.setText("Bilan en cours (30 s à 2 min : plusieurs outils de Windows sont interrogés)…")
         workers.start(self, health.collect, self.is_admin, pass_progress=True,
                       on_progress=lambda t: self.status.setText(f"Lu : {t}"),
                       on_done=self._done, on_error=self._error)
 
     def _error(self, msg: str) -> None:
-        self.btn_run.setEnabled(True); self.busy.hide()
+        self.btn_run.setEnabled(True)
         self.status.setText(f"Erreur : {msg}")
 
     def _done(self, checks: list[health.Check]) -> None:
-        self.btn_run.setEnabled(True); self.busy.hide()
+        self.btn_run.setEnabled(True)
         self.checks = checks
         s = health.score(checks)
         self.score.setText("--" if s is None else str(s))
@@ -258,7 +257,7 @@ class HealthPage(QWidget):
 
         def run(progress):
             return repair.run(lambda i, p, t: progress(json.dumps([i, p, t])), self.cancel)
-        workers.start(self, run, pass_progress=True, on_progress=self._rep_progress,
+        workers.start(self, run, pass_progress=True, show_busy=False, on_progress=self._rep_progress,
                       on_done=self._rep_done, on_error=self._rep_error)
 
     def _rep_progress(self, payload: str) -> None:

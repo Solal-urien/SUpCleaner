@@ -1,10 +1,10 @@
 """Fenêtre principale : navigation latérale + pages."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Slot
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QScrollArea, QLineEdit, QListWidget, QListWidgetItem,
-                               QMainWindow, QMessageBox, QPushButton, QStackedWidget, QWidget)
+                               QMainWindow, QMessageBox, QProgressBar, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from supcleaner import APP_NAME, __version__
 from supcleaner.core import newversion
@@ -28,7 +28,7 @@ from supcleaner.gui.history_page import HistoryPage
 from supcleaner.gui.settings_page import SettingsPage
 from supcleaner.gui import theme
 from supcleaner.gui.welcome import WelcomeDialog
-from supcleaner.gui.workers import running, wait_all
+from supcleaner.gui.workers import activity, busy, running, wait_all
 
 
 class MainWindow(QMainWindow):
@@ -44,7 +44,16 @@ class MainWindow(QMainWindow):
         self.nav = QListWidget(); self.nav.setObjectName("nav"); self.nav.setFixedWidth(250)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.stack = QStackedWidget()
-        h.addWidget(self.nav); h.addWidget(self.stack, 1)
+        # Barre commune : défile tant que la page affichée travaille. Sa place reste réservée quand elle
+        # est cachée, pour que la page ne saute pas à chaque lecture.
+        self.busy_bar = QProgressBar(); self.busy_bar.setRange(0, 0); self.busy_bar.setTextVisible(False)
+        self.busy_bar.setFixedHeight(8)
+        keep = self.busy_bar.sizePolicy(); keep.setRetainSizeWhenHidden(True); self.busy_bar.setSizePolicy(keep)
+        self.busy_bar.hide()
+        body = QVBoxLayout(); body.setContentsMargins(0, 0, 0, 8); body.setSpacing(0)
+        line = QHBoxLayout(); line.setContentsMargins(24, 0, 24, 0); line.addWidget(self.busy_bar)
+        body.addWidget(self.stack, 1); body.addLayout(line)
+        h.addWidget(self.nav); h.addLayout(body, 1)
         self.setCentralWidget(central)
 
         self.cleaner = CleanerPage(self.settings, self.history, is_admin)
@@ -109,6 +118,7 @@ class MainWindow(QMainWindow):
         self.stack.currentChanged.connect(self._page_changed)
         QShortcut(QKeySequence.Find, self, self._focus_search)
         QShortcut(QKeySequence(Qt.Key_F5), self, self._reload_page)
+        activity.changed.connect(self._update_busy)
         self.nav.setCurrentRow(0)
         self._page_changed(0)
 
@@ -150,6 +160,13 @@ class MainWindow(QMainWindow):
         f = self.filters[index]
         self.search.setText(f.text)      # même texte que le filtre de la page : rien n'est recalculé
         self.search.setVisible(f.supported)
+        self._update_busy()
+
+    @Slot()
+    def _update_busy(self) -> None:
+        shown = self.stack.currentWidget()       # Paramètres est placée dans une zone de défilement
+        self.busy_bar.setVisible(any(busy(p) for p in self._working_pages()
+                                     if p is shown or (shown is not None and shown.isAncestorOf(p))))
 
     def _focus_search(self) -> None:
         if self.search.isVisible():
