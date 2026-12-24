@@ -60,7 +60,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v1.0.0; git push origin v1.0.0
+git tag v1.0.1; git push origin v1.0.1
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -208,6 +208,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | Redémarrage conseillé au moins une fois par semaine (source : NSA, 2023) ; SolidDocuments n'est plus proposé comme reste | ✅ 0.16.6 |
 | | Fenêtre en plein écran au premier lancement, puis comme elle a été laissée ; bouton de mise à jour en haut à gauche ; boutons « Oui », « Non » et « Annuler » en français | ✅ 0.17.0 |
 | | **Première version stable** : nettoyage, Corbeille, démarrage, réparation de Windows et mise à jour en un clic essayés sur deux PC | ✅ 1.0.0 |
+| | Test des règles communautaires exécuté sur tous les PC (il était ignoré faute de fichier) | ✅ 1.0.1 |
 
 ## Sauvegardes et retours en arrière
 

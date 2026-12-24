@@ -100,12 +100,13 @@ def test_dedupe_between_rules(tmp_path):
     assert entries[1].overlap_files == 1
 
 
-def test_real_file_parses():
-    real = Path("/home/claude/dl/721338.ini")
-    if not real.exists():
-        pytest.skip("fichier réel absent")
-    es = winapp2.parse(real.read_text(encoding="utf-8-sig"))
-    assert len(es) > 3000
+def test_large_file_is_read_completely():
+    """Le vrai fichier contient plus de 3000 règles : même taille ici, avec des données fabriquées."""
+    text = "; Version: 1\n" + "".join(
+        f"\n[Logiciel n° {i} *]\nSection=Games\nDetectFile=%AppData%\\Éditeur{i}\n"
+        f"FileKey1=%AppData%\\Éditeur{i}\\cache|*.tmp;*.log|RECURSE\n" for i in range(3500))
+    es = winapp2.parse(text)
+    assert len(es) == 3500 and es[0].name.startswith("Logiciel n° 0") and es[-1].name.startswith("Logiciel n° 3499")
 
 
 def test_unsaved_office_files_are_sensitive():
