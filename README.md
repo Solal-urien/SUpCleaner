@@ -5,6 +5,7 @@ Nettoyeur et optimiseur pour Windows 11, gratuit et sans publicité, écrit en P
 
 - **Nettoyage** de Windows, des navigateurs et des applications, avec un mode simulation activé par défaut
 - **Bilan de santé** : sécurité, mises à jour, intégrité de Windows, disque, matériel, note sur 100
+- **Confidentialité** : diagnostics facultatifs, recommandations, publicité, Recall, avec retour en arrière
 - **Démarrage, extensions, désinstalleur** et restes de logiciels (Corbeille, sauvegarde du registre)
 - **Doublons, analyse du disque, mise en veille des programmes, mode jeu**
 - **Mises à jour** des logiciels (winget) et des pilotes (Windows Update)
@@ -60,7 +61,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v1.0.1; git push origin v1.0.1
+git tag v1.1.0; git push origin v1.1.0
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -133,6 +134,7 @@ supcleaner/
   startup/      démarrage (9)
   extensions.py extensions des navigateurs (10)
   uninstaller.py désinstalleur (15)
+  privacy.py    confidentialité
   health/       bilan de santé (6, 7) et réparation de Windows (DISM puis SFC)
   cleaning/     moteur de nettoyage
     rules/      règles YAML (Windows, applications)
@@ -209,12 +211,14 @@ et sa page dans `gui/`, sur le même modèle.
 | | Fenêtre en plein écran au premier lancement, puis comme elle a été laissée ; bouton de mise à jour en haut à gauche ; boutons « Oui », « Non » et « Annuler » en français | ✅ 0.17.0 |
 | | **Première version stable** : nettoyage, Corbeille, démarrage, réparation de Windows et mise à jour en un clic essayés sur deux PC | ✅ 1.0.0 |
 | | Test des règles communautaires exécuté sur tous les PC (il était ignoré faute de fichier) | ✅ 1.0.1 |
+| | Page Confidentialité (diagnostics facultatifs, publicité, recommandations, Recall, Copilot) avec retour exact à la valeur d'origine ; bilan : démarrage rapide (modifiable) et restauration à un instant donné (état, place occupée) | ✅ 1.1.0 |
 
 ## Sauvegardes et retours en arrière
 
 - Démarrage : onglet « Éléments supprimés » > Restaurer (entrées, raccourcis, tâches, réglages de services)
 - Restes de désinstallation : dossiers dans la Corbeille Windows ; clés de registre exportées dans
   `%LOCALAPPDATA%\SUpCleaner\backups\registry` (double-clic sur le .reg pour les réimporter)
+- Confidentialité : « Rétablir » remet la valeur d'origine, notée dans `%LOCALAPPDATA%\SUpCleaner\privacy.json`
 - Bases des navigateurs : `%LOCALAPPDATA%\SUpCleaner\backups\<navigateur>`
 
 ## Rapport d'analyse

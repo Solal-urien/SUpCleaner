@@ -16,6 +16,7 @@ from supcleaner.core import sysbin
 from supcleaner.gui import workers
 from supcleaner.gui.common import BAD, GOOD, MUTED, WARN, page_header
 from supcleaner.health import repair
+from supcleaner.system import faststart
 
 COLOR = {"ok": GOOD, "warn": WARN, "bad": BAD, "info": MUTED, "unknown": MUTED}
 NOISE = re.compile(r"\d{1,3}(?:[.,]\d+)?\s*%")
@@ -201,7 +202,7 @@ class HealthPage(QWidget):
         if fix is not None:
             self.btn_fix.setText(fix[0])
             self.btn_fix.setProperty("target", fix[1])
-            needs_admin = fix[1] in ("repair", "recovery_key")
+            needs_admin = fix[1] in ("repair", "recovery_key", "fast_on", "fast_off")
             self.btn_fix.setEnabled(self.is_admin or not needs_admin)
             self.btn_fix.setToolTip("Nécessite les droits administrateur" if needs_admin and not self.is_admin else "")
 
@@ -217,6 +218,26 @@ class HealthPage(QWidget):
             self._repair()
         elif target == "recovery_key":
             self._show_key()
+        elif target in ("fast_on", "fast_off"):
+            self._set_fast(target == "fast_on")
+
+    # ----------------------------------------------------------------- démarrage rapide
+    def _set_fast(self, on: bool) -> None:
+        text = ("Activer le démarrage rapide ?\n\nL'allumage sera plus rapide, mais « Arrêter » ne fermera plus "
+                "complètement Windows : cliquez sur « Redémarrer » au moins une fois par semaine." if on else
+                "Désactiver le démarrage rapide ?\n\n« Arrêter » fermera complètement Windows. L'allumage sera un peu "
+                "plus long. La veille prolongée n'est pas modifiée.")
+        if QMessageBox.question(self, "Démarrage rapide", text) != QMessageBox.Yes:
+            return
+        try:
+            new = health.fast_check(faststart.set_enabled(on))
+        except (OSError, RuntimeError) as e:
+            QMessageBox.warning(self, "Démarrage rapide", f"Changement impossible : {e}")
+            return
+        self.checks = [new if c.name == new.name else c for c in self.checks]
+        self._fill(self.checks)
+        for it in self.tree.findItems(new.name, Qt.MatchContains | Qt.MatchRecursive, 0):
+            self.tree.setCurrentItem(it)
 
     # ----------------------------------------------------------------- clé de récupération
     def _show_key(self) -> None:

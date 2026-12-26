@@ -79,6 +79,14 @@ class Registry:
                                 (winreg.KEY_WOW64_64KEY if view == VIEW64 else winreg.KEY_WOW64_32KEY)) as k:
             winreg.SetValueEx(k, name, 0, winreg.REG_EXPAND_SZ if expand else winreg.REG_SZ, data)
 
+    def set_dword(self, hive: str, path: str, name: str, data: int, view: int = VIEW64) -> None:
+        """Nombre entier sur 32 bits, le type de la plupart des options de Windows."""
+        import winreg
+        with winreg.CreateKeyEx({"HKCU": winreg.HKEY_CURRENT_USER, "HKLM": winreg.HKEY_LOCAL_MACHINE}[hive],
+                                path, 0, winreg.KEY_SET_VALUE |
+                                (winreg.KEY_WOW64_64KEY if view == VIEW64 else winreg.KEY_WOW64_32KEY)) as k:
+            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, data)
+
     def delete_value(self, hive: str, path: str, name: str, view: int = VIEW64) -> None:
         import winreg
         with self._open(hive, path, view, write=True) as k:
@@ -140,6 +148,9 @@ class FakeRegistry(Registry):
         self.put(hive, path, {name: data}, view)
 
     def set_string(self, hive, path, name, data, view=VIEW64, expand=False):
+        self.put(hive, path, {name: data}, view)
+
+    def set_dword(self, hive, path, name, data, view=VIEW64):
         self.put(hive, path, {name: data}, view)
 
     def delete_value(self, hive, path, name, view=VIEW64):

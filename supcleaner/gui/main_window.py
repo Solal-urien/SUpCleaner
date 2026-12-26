@@ -25,6 +25,7 @@ from supcleaner.gui.startup_page import StartupPage
 from supcleaner.gui.orphans_page import OrphansPage
 from supcleaner.gui.updates_pages import DriversPage, SoftwarePage
 from supcleaner.gui.perf_pages import GameModePage, PerformancePage
+from supcleaner.gui.privacy_page import PrivacyPage
 from supcleaner.gui.system_pages import HardwarePage, OptimizePage, RestorePage, WipePage
 from supcleaner.gui.uninstall_page import UninstallPage
 from supcleaner.gui.history_page import HistoryPage
@@ -85,6 +86,8 @@ class MainWindow(QMainWindow):
         self.health = HealthPage(is_admin)
         self._add("🩺  Bilan de santé", self.health)
         self._add("🧹  Nettoyage", self.cleaner)
+        self.privacy = PrivacyPage(is_admin)
+        self._add("🕵  Confidentialité", self.privacy)
         self._add("🚀  Démarrage", self.startup)
         self._add("🧩  Extensions", self.extensions)
         self._add("📦  Désinstalleur", self.uninstall)
@@ -115,8 +118,9 @@ class MainWindow(QMainWindow):
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.pages = {"cleaner": self.cleaner, "startup": self.startup, "software": self.software,
                       "drivers": self.drivers, "restore": self.restore, "hardware": self.hardware,
-                      "perf": self.perf, "disk": self.disk}
+                      "perf": self.perf, "disk": self.disk, "store_apps": self.uninstall}
         self.health.open_page.connect(self.show_page)
+        self.privacy.open_page.connect(self.show_page)
         # Recherche commune, en haut à droite : filtre la page affichée, chaque page garde son texte
         self.filters = {i: PageFilter(w) for i in range(self.stack.count())
                         if (w := self.stack.widget(i)) is not None}
@@ -273,6 +277,8 @@ class MainWindow(QMainWindow):
 
     def show_page(self, key: str) -> None:
         page = self.pages.get(key)
+        if key == "store_apps":
+            self.uninstall.tabs.setCurrentWidget(self.uninstall.t_apps)
         if page is not None:
             self.nav.setCurrentRow(self.stack.indexOf(page))
 
@@ -306,7 +312,7 @@ class MainWindow(QMainWindow):
         """Pages qui peuvent avoir une tâche de fond."""
         return (self.cleaner, self.prefs, self.startup, self.extensions, self.uninstall, self.disk, self.dups,
                 self.restore, self.hardware, self.optimize, self.wipe, self.perf, self.game,
-                self.software, self.drivers, self.orphans, self.health)
+                self.software, self.drivers, self.orphans, self.health, self.privacy)
 
     def still_running(self) -> bool:
         """Une tâche de fond d'une page tourne-t-elle encore (après l'attente de closeEvent) ?"""

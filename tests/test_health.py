@@ -267,7 +267,7 @@ def test_collect_runs_every_source_even_if_one_fails(monkeypatch):
                                                    "mem_total": 16 * G, "temp": 0, "temp_partial": False})
     seen = []
     checks = health.collect(True, seen.append, now=NOW)
-    assert len(seen) == 8 and seen[-1].startswith("8/8")
+    assert len(seen) == 10 and seen[-1].startswith("10/10")
     hw = by_name(checks, "Disques et batterie")
     assert hw.level == "unknown" and "PowerShell absent" in hw.advice
     assert by_name(checks, "Antivirus").level == "ok"
@@ -387,7 +387,7 @@ def test_log_filter_and_summary():
 def test_fix_targets_point_to_real_pages():
     pages = {"cleaner", "startup", "software", "drivers", "restore", "hardware", "perf", "disk"}
     for label, target in health.FIXES.values():
-        assert label and (target.startswith("uri:") or target in ("repair", "recovery_key", "uac")
+        assert label and (target.startswith("uri:") or target in ("repair", "recovery_key", "uac", "fast_on", "fast_off")
                           or target[5:] in pages)
 
 

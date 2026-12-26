@@ -20,7 +20,9 @@ from datetime import date, datetime, timezone
 from typing import Callable
 
 from supcleaner.core.models import human_size
+from supcleaner.system.faststart import FastStart
 from supcleaner.system.hardware import REBOOT_WHY, _list
+from supcleaner.system.pitr import Pitr
 
 WINDOWS, MICROSOFT, SUPCLEANER = "Verdict de Windows", "Seuil Microsoft", "Repère SUpCleaner"
 NSA = "Conseil de la NSA"
@@ -62,6 +64,8 @@ FIXES = {
     "perf": ("Ouvrir « Mise en veille des programmes »", "page:perf"),
     "disk": ("Ouvrir « Analyse du disque »", "page:disk"),
     "hardware": ("Ouvrir « Matériel »", "page:hardware"),
+    "fast_off": ("Désactiver le démarrage rapide", "fast_off"),
+    "fast_on": ("Activer le démarrage rapide", "fast_on"),
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -465,6 +469,43 @@ def restore_check(status: tuple[bool, str] | None, points: list, now: datetime, 
                  about, SUPCLEANER, "restore" if days > 30 else "")
 
 
+def pitr_check(p: Pitr) -> Check:
+    """Une information, sans effet sur la note : la fonction est utile, mais facultative."""
+    name, W = "Restauration à un instant donné", "Windows"
+    about = ("Windows 11 copie chaque jour l'état complet du disque système (Windows, applications, fichiers) et garde "
+             "ces copies 72 h, pour revenir en arrière après une panne. Elles occupent 2 % du disque au plus par "
+             "défaut, et jamais plus de 50 Go ; Windows les efface quand la place manque.")
+    if not p.present:
+        return Check(W, name, "info", "absente de cette version de Windows", about=about, basis=WINDOWS)
+    if p.on is False:
+        return Check(W, name, "info", "désactivée", "Facultatif : elle s'active dans Paramètres > Système > "
+                     "Récupération si vous avez de la place.", about, WINDOWS, "recovery")
+    value = "activée" if p.on else "réglage par défaut de Windows"
+    if p.used is not None:
+        value += f", {human_size(p.used)} occupés avec les points de restauration"
+    return Check(W, name, "info", value, "Gardez-la : elle peut sauver le PC après une mise à jour ratée. Si la place "
+                 "manque, baissez sa limite dans Paramètres > Système > Récupération plutôt que de la couper."
+                 if p.on else "", about, WINDOWS, "recovery")
+
+
+def fast_check(f: FastStart) -> Check:
+    """Une information, sans effet sur la note : les deux choix se défendent."""
+    name, P = "Démarrage rapide", "Performances"
+    about = ("« Arrêter » ferme votre session mais met le cœur de Windows en veille sur le disque : l'allumage est plus "
+             "rapide, mais Windows ne repart pas de zéro. « Redémarrer » le fait toujours.")
+    if f.on is None:
+        return Check(P, name, "unknown", "non lu", about=about, basis=WINDOWS)
+    if not f.hibernation:
+        return Check(P, name, "info", "désactivé (veille prolongée coupée)", about=about, basis=WINDOWS)
+    value = "activé" if f.on else "désactivé"
+    if f.managed:
+        return Check(P, name, "info", value + " (imposé par une stratégie)", about=about, basis=WINDOWS)
+    advice = ("À désactiver si le PC se comporte mal après un arrêt, ou s'il démarre aussi sous Linux. Sinon, gardez-le "
+              "et cliquez sur « Redémarrer » une fois par semaine." if f.on else
+              "« Arrêter » éteint vraiment Windows. L'activer accélère l'allumage, surtout avec un disque dur (HDD).")
+    return Check(P, name, "info", value, advice, about, WINDOWS, "fast_off" if f.on else "fast_on")
+
+
 # ---------------------------------------------------------------------------------------------
 # Stockage, performances, matériel
 # ---------------------------------------------------------------------------------------------
@@ -628,7 +669,7 @@ def _unknown(category: str, name: str, err: str) -> Check:
 def collect(is_admin: bool, progress: Callable[[str], None] | None = None,
             now: datetime | None = None) -> list[Check]:
     from supcleaner.core import ps
-    from supcleaner.system import hardware, restore
+    from supcleaner.system import faststart, hardware, pitr, restore
     from supcleaner.updates import drivers, software
     from supcleaner import startup
 
@@ -641,6 +682,8 @@ def collect(is_admin: bool, progress: Callable[[str], None] | None = None,
         "optional": ("pilotes facultatifs de Windows Update", drivers.available_updates),
         "software": ("logiciels à mettre à jour", lambda: (software.list_upgrades(), software.load_ignored())),
         "restore": ("points de restauration", lambda: (restore.status(), restore.list_points()) if is_admin else (None, [])),
+        "pitr": ("restauration à un instant donné", lambda: pitr.status(is_admin)),
+        "fast": ("démarrage rapide", faststart.status),
         "local": ("espace disque, mémoire et fichiers temporaires", _local),
     }
     raw: dict[str, object] = {}
@@ -683,6 +726,10 @@ def build(raw: dict, errors: dict, is_admin: bool, now: datetime) -> list[Check]
         out.append(restore_check(st, pts, now, is_admin))
     else:
         out.append(_unknown("Windows", "Points de restauration", errors.get("restore", "?")))
+    out.append(pitr_check(raw["pitr"]) if "pitr" in raw
+               else _unknown("Windows", "Restauration à un instant donné", errors.get("pitr", "?")))
+    out.append(fast_check(raw["fast"]) if "fast" in raw
+               else _unknown("Performances", "Démarrage rapide", errors.get("fast", "?")))
     loc = raw.get("local")
     if isinstance(loc, dict):
         out.append(space_check(loc["letter"], loc["total"], loc["free"]))

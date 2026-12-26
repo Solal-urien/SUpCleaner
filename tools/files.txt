@@ -48,6 +48,7 @@ supcleaner/gui/main_window.py
 supcleaner/gui/orphans_page.py
 supcleaner/gui/pagefilter.py
 supcleaner/gui/perf_pages.py
+supcleaner/gui/privacy_page.py
 supcleaner/gui/settings_page.py
 supcleaner/gui/startup_page.py
 supcleaner/gui/system_pages.py
@@ -65,10 +66,13 @@ supcleaner/perf/__init__.py
 supcleaner/perf/gamemode.py
 supcleaner/perf/optimizer.py
 supcleaner/perf/processes.py
+supcleaner/privacy.py
 supcleaner/startup/__init__.py
 supcleaner/system/__init__.py
 supcleaner/system/disks.py
+supcleaner/system/faststart.py
 supcleaner/system/hardware.py
+supcleaner/system/pitr.py
 supcleaner/system/restore.py
 supcleaner/system/wipe.py
 supcleaner/treemap_layout.py
@@ -112,6 +116,7 @@ tests/test_v0166.py
 tests/test_v0170.py
 tests/test_v04.py
 tests/test_v05.py
+tests/test_v110.py
 tests/test_winapp2.py
 tools/build_exe.py
 tools/check.py

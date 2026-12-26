@@ -130,6 +130,19 @@ def _diag_hardware() -> str:
     return "tout est au vert" if not flagged else "à surveiller : " + ", ".join(flagged)
 
 
+def _diag_privacy() -> str:
+    from supcleaner import privacy
+    return ", ".join(f"{st.setting.label} : {st.text}" + (" (par SUpCleaner)" if st.ours else "")
+                     for st in privacy.collect())
+
+
+def _diag_windows_options(is_admin: bool) -> str:
+    from supcleaner import health
+    from supcleaner.system import faststart, pitr
+    return (f"démarrage rapide {health.fast_check(faststart.status()).value} ; "
+            f"restauration à un instant donné : {health.pitr_check(pitr.status(is_admin)).value}")
+
+
 def _diag_health(last: dict | None) -> list[str]:
     """Dernier bilan de santé : note et points non verts.
 
@@ -249,7 +262,9 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
     # --- Outils système (phase 4)
     add("## Système (points de restauration, disques, matériel)")
     for title, fn in (("Points de restauration", lambda: _diag_restore(is_admin)), ("Disques", _diag_disks),
-                      ("Matériel", _diag_hardware), ("Performances", _diag_perf)):
+                      ("Matériel", _diag_hardware), ("Performances", _diag_perf),
+                      ("Options de Windows", lambda: _diag_windows_options(is_admin)),
+                      ("Confidentialité", _diag_privacy)):
         try:
             add(f"- {title} : {fn()}")
         except Exception as e:

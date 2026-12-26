@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 from supcleaner.core import ps
 from supcleaner.core.models import human_size
+from supcleaner.system import faststart
 
 SCRIPT = r"""
 $o=[ordered]@{}
@@ -60,6 +61,8 @@ ABOUT = {
     "BIOS / UEFI": "Micrologiciel qui démarre le PC avant Windows. Le fabricant publie parfois des mises à "
                    "jour (sécurité, batterie, stabilité), à installer avec son outil officiel.",
     "Allumé depuis": "Temps écoulé depuis le dernier vrai redémarrage. " + REBOOT_WHY,
+    "Démarrage rapide": "« Arrêter » met alors le cœur de Windows en veille sur le disque au lieu de le fermer : "
+                        "l'allumage est plus rapide, mais seul « Redémarrer » repart de zéro.",
     "Modèle (processeur)": "Le processeur (CPU) exécute les programmes : c'est le « cerveau » du PC.",
     "Cœurs / fils": "Un cœur est une unité de calcul indépendante. Un cœur qui gère deux fils d'exécution "
                     "(hyperthreading) peut traiter deux tâches à la fois.",
@@ -110,7 +113,15 @@ def _num(v) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def parse(data: dict, now: datetime | None = None) -> list[Row]:
+def reboot_hint(fast: faststart.FastStart | None) -> str:
+    text = "Plus d'une semaine : cliquez sur « Redémarrer » dans le menu Démarrer."
+    if fast is not None and fast.on is False:
+        return text + " Le démarrage rapide étant désactivé, « Arrêter » puis rallumer convient aussi."
+    return text + (" « Arrêter » ne suffit pas quand le démarrage rapide de Windows est actif, car le cœur de Windows "
+                   "est alors mis en veille au lieu d'être relancé.")
+
+
+def parse(data: dict, now: datetime | None = None, fast: faststart.FastStart | None = None) -> list[Row]:
     now = now or datetime.now(timezone.utc)
     rows: list[Row] = []
     s = data.get("System") or {}
@@ -124,11 +135,11 @@ def parse(data: dict, now: datetime | None = None) -> list[Row]:
             boot = boot.replace(tzinfo=timezone.utc)
         days = (now - boot).total_seconds() / 86400
         rows.append(Row("Système", "Allumé depuis", f"{days:.1f} jours", "warn" if days > REBOOT_DAYS else "ok",
-                        "Plus d'une semaine : cliquez sur « Redémarrer » dans le menu Démarrer. « Arrêter » ne "
-                        "suffit pas quand le démarrage rapide de Windows est actif, car le cœur de Windows est alors "
-                        "mis en veille au lieu d'être relancé." if days > REBOOT_DAYS else ""))
+                        reboot_hint(fast) if days > REBOOT_DAYS else ""))
     except ValueError:
         pass
+    if fast is not None and fast.on is not None:
+        rows.append(Row("Système", "Démarrage rapide", "activé" if fast.on else "désactivé"))
 
     for c in _list(data.get("Cpu")):
         rows.append(Row("Processeur", "Modèle", str(c.get("Name") or "").strip()))
@@ -259,4 +270,4 @@ def collect() -> list[Row]:
     bat = data.get("Battery")
     if isinstance(bat, dict) and not (bat.get("Design") and bat.get("Full")):
         bat.update(_battery_from_powercfg())
-    return parse(data)
+    return parse(data, fast=faststart.status())

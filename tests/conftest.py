@@ -82,7 +82,7 @@ def isolated_pc(monkeypatch, tmp_path_factory):
     for name in ("delete_file", "send_to_recycle_bin"):
         monkeypatch.setattr(fs, name, guarded(getattr(fs, name)))
     monkeypatch.setattr(registry.Registry, "delete_tree", delete_tree)
-    for name in ("delete_value", "set_string", "set_binary"):
+    for name in ("delete_value", "set_string", "set_binary", "set_dword"):
         monkeypatch.setattr(registry.Registry, name, refuse)       # FakeRegistry a ses propres versions
 
 
