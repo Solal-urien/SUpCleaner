@@ -15,8 +15,8 @@ from supcleaner import health
 from supcleaner.core import sysbin
 from supcleaner.gui import workers
 from supcleaner.gui.common import BAD, GOOD, MUTED, WARN, page_header
+from supcleaner.gui.fast_start import ask_and_set
 from supcleaner.health import repair
-from supcleaner.system import faststart
 
 COLOR = {"ok": GOOD, "warn": WARN, "bad": BAD, "info": MUTED, "unknown": MUTED}
 NOISE = re.compile(r"\d{1,3}(?:[.,]\d+)?\s*%")
@@ -223,17 +223,10 @@ class HealthPage(QWidget):
 
     # ----------------------------------------------------------------- démarrage rapide
     def _set_fast(self, on: bool) -> None:
-        text = ("Activer le démarrage rapide ?\n\nL'allumage sera plus rapide, mais « Arrêter » ne fermera plus "
-                "complètement Windows : cliquez sur « Redémarrer » au moins une fois par semaine." if on else
-                "Désactiver le démarrage rapide ?\n\n« Arrêter » fermera complètement Windows. L'allumage sera un peu "
-                "plus long. La veille prolongée n'est pas modifiée.")
-        if QMessageBox.question(self, "Démarrage rapide", text) != QMessageBox.Yes:
+        state = ask_and_set(self, on)
+        if state is None:
             return
-        try:
-            new = health.fast_check(faststart.set_enabled(on))
-        except (OSError, RuntimeError) as e:
-            QMessageBox.warning(self, "Démarrage rapide", f"Changement impossible : {e}")
-            return
+        new = health.fast_check(state)
         self.checks = [new if c.name == new.name else c for c in self.checks]
         self._fill(self.checks)
         for it in self.tree.findItems(new.name, Qt.MatchContains | Qt.MatchRecursive, 0):

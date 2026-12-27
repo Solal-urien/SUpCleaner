@@ -9,7 +9,7 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QScrollArea, QLineEdit, QListWidget, QListWidgetItem,
                                QMainWindow, QMessageBox, QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
-from supcleaner import APP_NAME, __version__
+from supcleaner import APP_NAME, __version__, privacy
 from supcleaner.core import newversion, updater
 from supcleaner.core.admin import relaunch_as_admin
 from supcleaner.core.config import Settings
@@ -33,6 +33,8 @@ from supcleaner.gui.settings_page import SettingsPage
 from supcleaner.gui import theme, workers
 from supcleaner.gui.welcome import WelcomeDialog
 from supcleaner.gui.workers import activity, busy, running, wait_all
+
+PRIVACY = "🕵  Confidentialité"
 
 
 class MainWindow(QMainWindow):
@@ -87,7 +89,13 @@ class MainWindow(QMainWindow):
         self._add("🩺  Bilan de santé", self.health)
         self._add("🧹  Nettoyage", self.cleaner)
         self.privacy = PrivacyPage(is_admin)
-        self._add("🕵  Confidentialité", self.privacy)
+        self._add(PRIVACY, self.privacy)
+        self._privacy_item = self.nav.item(self.nav.count() - 1)
+        self.privacy.reverted.connect(self._show_reverted)
+        try:
+            self._show_reverted(len(privacy.reverted()))
+        except (OSError, RuntimeError):
+            pass                     # la page Confidentialité affichera l'erreur
         self._add("🚀  Démarrage", self.startup)
         self._add("🧩  Extensions", self.extensions)
         self._add("📦  Désinstalleur", self.uninstall)
@@ -118,7 +126,7 @@ class MainWindow(QMainWindow):
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.pages = {"cleaner": self.cleaner, "startup": self.startup, "software": self.software,
                       "drivers": self.drivers, "restore": self.restore, "hardware": self.hardware,
-                      "perf": self.perf, "disk": self.disk, "store_apps": self.uninstall}
+                      "perf": self.perf, "disk": self.disk, "store_apps": self.uninstall, "privacy": self.privacy}
         self.health.open_page.connect(self.show_page)
         self.privacy.open_page.connect(self.show_page)
         # Recherche commune, en haut à droite : filtre la page affichée, chaque page garde son texte
@@ -274,6 +282,11 @@ class MainWindow(QMainWindow):
         super().resizeEvent(ev)
         self.search.move(self.centralWidget().width() - self.search.width() - 24, 18)
         self.search.raise_()
+
+    def _show_reverted(self, n: int) -> None:
+        """Le menu signale les réglages coupés par SUpCleaner que Windows a réactivés."""
+        self._privacy_item.setText(PRIVACY + (f"  ⚠ {n}" if n else ""))
+        self._privacy_item.setToolTip(f"{n} réglage(s) réactivé(s) depuis" if n else "")
 
     def show_page(self, key: str) -> None:
         page = self.pages.get(key)

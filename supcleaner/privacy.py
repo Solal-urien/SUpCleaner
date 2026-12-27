@@ -18,7 +18,9 @@ from supcleaner.core.paths import data_dir
 CUT, OPEN, NONE, UNKNOWN = "cut", "open", "none", "unknown"      # coupé, actif, sans objet, non lu
 CV = r"Software\Microsoft\Windows\CurrentVersion"
 CDM = CV + r"\ContentDeliveryManager"
+EXPLORER = CV + r"\Explorer\Advanced"
 RECALL, COPILOT = "recall", "copilot"
+SENT, ADS, SEARCH, AI, EDGE = "Données", "Suggestions", "Recherche", "IA", "Edge"
 
 
 @dataclass(frozen=True)
@@ -32,10 +34,13 @@ class Setting:
     cut: int = 0                     # donnée qui coupe la fonction
     uri: str = ""                    # page correspondante des Paramètres de Windows
     warning: str = ""                # conséquence définitive, à confirmer
+    family: str = ADS
+    absent_is_cut: bool = False      # valeur absente : Windows n'a pas activé la fonction
 
     @property
     def needs_admin(self) -> bool:
-        return self.hive == "HKLM"
+        """Les stratégies d'un compte (HKCU, Software, Policies) sont elles aussi réservées à l'administrateur."""
+        return self.hive == "HKLM" or self.path.lower().startswith("software\\policies\\")
 
     @property
     def changeable(self) -> bool:
@@ -50,19 +55,20 @@ SETTINGS = (
             "organisation » : c'est normal, le réglage passe par une stratégie (une consigne prioritaire sur "
             "Paramètres).",
             "HKLM", r"SOFTWARE\Policies\Microsoft\Windows\DataCollection", ("AllowTelemetry",), 1,
-            "ms-settings:privacy-feedback"),
+            "ms-settings:privacy-feedback", family=SENT),
     Setting("tailored", "Expériences personnalisées",
             "Autorise Microsoft à se servir des données de diagnostic pour choisir les conseils et les publicités "
             "affichés dans Windows.",
-            "HKCU", CV + r"\Privacy", ("TailoredExperiencesWithDiagnosticDataEnabled",), 0, "ms-settings:privacy"),
+            "HKCU", CV + r"\Privacy", ("TailoredExperiencesWithDiagnosticDataEnabled",), 0, "ms-settings:privacy",
+            family=SENT),
     Setting("adid", "Identifiant de publicité",
             "Numéro propre à votre compte Windows, que les applications peuvent lire pour personnaliser leurs "
             "publicités. Couper ne réduit pas le nombre de publicités : elles sont seulement moins ciblées.",
-            "HKCU", CV + r"\AdvertisingInfo", ("Enabled",), 0, "ms-settings:privacy"),
+            "HKCU", CV + r"\AdvertisingInfo", ("Enabled",), 0, "ms-settings:privacy", family=SENT),
     Setting("start", "Recommandations du menu Démarrer",
             "Conseils et applications du Microsoft Store proposés dans le menu Démarrer. Vos fichiers et "
             "applications récents restent affichés.",
-            "HKCU", CV + r"\Explorer\Advanced", ("Start_IrisRecommendations",), 0,
+            "HKCU", EXPLORER, ("Start_IrisRecommendations",), 0,
             "ms-settings:personalization-start"),
     Setting("suggested", "Contenu suggéré dans Paramètres",
             "Suggestions de services et d'applications affichées dans l'application Paramètres.",
@@ -77,16 +83,57 @@ SETTINGS = (
             "interdit l'enregistrement des captures, même si quelqu'un l'active dans Paramètres.",
             "HKLM", r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", ("DisableAIDataAnalysis",), 1,
             "ms-settings:privacy", "Windows efface aussi les captures Recall déjà enregistrées : « Rétablir » "
-            "réautorise la fonction, mais ne les fait pas revenir."),
+            "réautorise la fonction, mais ne les fait pas revenir.", AI),
+    Setting("bing", "Résultats Web dans la recherche",
+            "La recherche du menu Démarrer envoie ce que vous tapez à Bing pour proposer des pages Web. Couper ne garde "
+            "que les applications, fichiers et réglages du PC. Le même réglage masque aussi les recherches récentes "
+            "dans l'Explorateur.",
+            "HKCU", r"Software\Policies\Microsoft\Windows\Explorer", ("DisableSearchBoxSuggestions",), 1,
+            "ms-settings:search-permissions", family=SEARCH),
+    Setting("edge", "Edge préchargé en arrière-plan",
+            "Edge peut se charger à l'ouverture de session et rester actif une fois fermé, pour s'ouvrir plus vite. "
+            "Couper libère de la mémoire vive (RAM, où tournent les programmes ouverts). Edge fonctionne toujours, et "
+            "affichera « géré par votre organisation ».",
+            "HKLM", r"SOFTWARE\Policies\Microsoft\Edge", ("StartupBoostEnabled", "BackgroundModeEnabled"), 0,
+            family=EDGE),
+    Setting("lockscreen", "Anecdotes et conseils de l'écran de verrouillage",
+            "Textes affichés par-dessus l'image de l'écran de verrouillage. L'image elle-même ne change pas.",
+            "HKCU", CDM, ("RotatingLockScreenOverlayEnabled", "SubscribedContent-338387Enabled"), 0,
+            "ms-settings:lockscreen"),
+    Setting("explorer", "Suggestions dans l'Explorateur de fichiers",
+            "Bandeaux affichés dans l'Explorateur par les services de stockage en ligne, surtout OneDrive. Couper masque "
+            "aussi leurs messages utiles, comme un espace en ligne presque plein.",
+            "HKCU", EXPLORER, ("ShowSyncProviderNotifications",), 0),
+    Setting("finish", "Écran « Terminer la configuration »",
+            "Écran qui revient parfois à l'ouverture de session pour proposer OneDrive, Microsoft 365 ou Edge.",
+            "HKCU", CV + r"\UserProfileEngagement", ("ScoobeSystemSettingEnabled",), 0, "ms-settings:notifications"),
+    Setting("welcome", "Écran de nouveautés après une mise à jour",
+            "Présentation des nouveautés et de suggestions après certaines mises à jour de Windows.",
+            "HKCU", CDM, ("SubscribedContent-310093Enabled",), 0, "ms-settings:notifications"),
+    Setting("silent", "Applications suggérées installées seules",
+            "Windows peut ajouter de lui-même des applications promotionnelles du Store. Couper n'enlève pas celles qui "
+            "sont déjà là : voyez le désinstalleur, onglet « Applications du Store ».",
+            "HKCU", CDM, ("SilentInstalledAppsEnabled",), 0),
+    Setting("track", "Suivi des applications lancées",
+            "Windows note les applications que vous ouvrez pour classer le menu Démarrer et la recherche. Couper retire "
+            "aussi la liste des applications les plus utilisées.",
+            "HKCU", EXPLORER, ("Start_TrackProgs",), 0, "ms-settings:privacy", family=SENT),
+    Setting("speech", "Reconnaissance vocale en ligne",
+            "Envoie votre voix aux serveurs de Microsoft pour la transcrire. Couper arrête la dictée (Windows + H) et "
+            "les applications qui s'en servent.",
+            "HKCU", r"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy", ("HasAccepted",), 0,
+            "ms-settings:privacy-speech", family=SENT, absent_is_cut=True),
     Setting(COPILOT, "Application Copilot",
             "L'assistant de Microsoft est une application ordinaire du Store. L'ancien réglage qui le masquait est "
             "abandonné par Microsoft et ne vise pas l'application actuelle : la désinstaller est la méthode fiable, "
-            "et elle se réinstalle depuis le Microsoft Store."),
+            "et elle se réinstalle depuis le Microsoft Store.", family=AI),
 )
 BY_ID = {s.id: s for s in SETTINGS}
 
 # Réglage de Paramètres pour les diagnostics, lu quand aucune stratégie n'est posée
 TELEMETRY_USER = CV + r"\Policies\DataCollection"
+# Interrupteur « Recherches Web » de Paramètres, présent sur les versions récentes de Windows 11
+SEARCH_USER = CV + r"\SearchSettings"
 
 SCRIPT = (r"[pscustomobject]@{Npu=@(Get-PnpDevice -Class ComputeAccelerator -PresentOnly "
           r"-ErrorAction SilentlyContinue).Count; "
@@ -99,6 +146,11 @@ class State:
     level: str
     text: str
     ours: bool = False               # modifié par SUpCleaner : « Rétablir » est possible
+
+    @property
+    def reverted(self) -> bool:
+        """Coupé par SUpCleaner, puis réactivé depuis (mise à jour de Windows, Paramètres, autre outil)."""
+        return self.ours and self.level in (OPEN, UNKNOWN)
 
 
 # ---------------------------------------------------------------------------- valeurs d'origine
@@ -127,7 +179,18 @@ def _level(s: Setting) -> str:
         if v is None:
             v = registry.REG.values("HKLM", TELEMETRY_USER).get("AllowTelemetry")
         return UNKNOWN if not isinstance(v, int) else CUT if v <= 1 else OPEN
-    return CUT if all(found.get(n) == s.cut for n in s.names) else OPEN
+    if s.id == "bing" and registry.REG.values("HKCU", SEARCH_USER).get("IsWebSuggestionsEnabled") == 0:
+        return CUT
+    if s.id == "edge" and not any(n in found for n in s.names):
+        return UNKNOWN               # sans stratégie, c'est Edge qui décide, dans ses propres réglages
+    default = s.cut if s.absent_is_cut else None
+    return CUT if all(found.get(n, default) == s.cut for n in s.names) else OPEN
+
+
+def reverted() -> list[Setting]:
+    """Réglages coupés par SUpCleaner et réactivés depuis (lecture du registre seule, immédiate)."""
+    saved = load_saved()
+    return [s for s in SETTINGS if s.changeable and s.id in saved and _level(s) != CUT]
 
 
 def states(extra: dict | None, saved: dict | None = None) -> list[State]:
@@ -149,7 +212,10 @@ def states(extra: dict | None, saved: dict | None = None) -> list[State]:
                     level, text = NONE, "sans objet (pas de NPU)"
                 else:
                     text = "autorisé, si vous l'activez"
-        out.append(State(s, level, text, ours))
+        st = State(s, level, text, ours)
+        if st.reverted:
+            st.text = "réactivé depuis"
+        out.append(st)
     return out
 
 
@@ -171,11 +237,19 @@ def cut(s: Setting) -> None:
     before = {n: now.get(n) for n in s.names}
     if any(v is not None and not isinstance(v, int) for v in before.values()):
         raise RuntimeError(f"{s.label} : valeur d'un type inattendu, laissée telle quelle")
-    if s.id not in saved:            # déjà noté : c'est la première valeur qui compte
+    new = s.id not in saved          # déjà noté : c'est la première valeur qui compte
+    if new:
         saved[s.id] = before
         fs.write_json(_file(), saved)
-    for n in s.names:
-        registry.REG.set_dword(s.hive, s.path, n, s.cut)
+    try:
+        for n in s.names:
+            registry.REG.set_dword(s.hive, s.path, n, s.cut)
+    except OSError:
+        now = registry.REG.values(s.hive, s.path)
+        if new and {n: now.get(n) for n in s.names} == before:      # rien n'a changé : rien à rétablir
+            del saved[s.id]
+            fs.write_json(_file(), saved)
+        raise
     if _level(s) != CUT:
         raise RuntimeError(f"{s.label} : Windows n'a pas gardé le changement")
 

@@ -61,7 +61,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v1.1.0; git push origin v1.1.0
+git tag v1.2.0; git push origin v1.2.0
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -212,6 +212,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | **Première version stable** : nettoyage, Corbeille, démarrage, réparation de Windows et mise à jour en un clic essayés sur deux PC | ✅ 1.0.0 |
 | | Test des règles communautaires exécuté sur tous les PC (il était ignoré faute de fichier) | ✅ 1.0.1 |
 | | Page Confidentialité (diagnostics facultatifs, publicité, recommandations, Recall, Copilot) avec retour exact à la valeur d'origine ; bilan : démarrage rapide (modifiable) et restauration à un instant donné (état, place occupée) | ✅ 1.1.0 |
+| | Confidentialité : neuf réglages de plus (Bing, Edge, suggestions, voix) et alerte quand Windows réactive un réglage coupé ; désinstalleur : avis sur les applications du Store ; démarrage rapide modifiable depuis la page Démarrage | ✅ 1.2.0 |
 
 ## Sauvegardes et retours en arrière
 
@@ -232,6 +233,9 @@ ni domaine de cookie. Les noms des logiciels détectés (règles) y figurent.
 
 Code sous licence MIT (fichier `LICENSE`). Bibliothèques : Qt et PySide6 (LGPL v3, fichiers séparés et
 remplaçables dans `_internal`), psutil (BSD), PyYAML (MIT).
+
+Avis sur les applications du Store (`supcleaner/assets/storeapps.json`) : d'après
+[Win11Debloat](https://github.com/Raphire/Win11Debloat), licence MIT (texte dans `storeapps-LICENSE.txt`).
 
 Règles winapp2.ini : projet [Winapp2](https://github.com/MoscaDotTo/Winapp2) et contributeurs,
 licence CC BY-SA 4.0.

@@ -8,11 +8,13 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
-from supcleaner import uninstaller as un
+from supcleaner import storeapps, uninstaller as un
 from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
-from supcleaner.gui.common import (LazyPage, fill_row, wait_cursor, make_table, page_header, remember_selection, restore_selection,
+from supcleaner.gui.common import (BAD, GOOD, MUTED, LazyPage, fill_row, wait_cursor, make_table, page_header, remember_selection, restore_selection,
                                 run_bg, selected_data)
+
+ADVICE_COLOR = {"safe": GOOD, "choice": MUTED, "keep": BAD}
 
 
 class UninstallPage(LazyPage):
@@ -30,7 +32,10 @@ class UninstallPage(LazyPage):
             "restes trouvés : les dossiers partent à la Corbeille et les clés de registre sont sauvegardées."))
         self.tabs = QTabWidget()
         cols = ["Nom", "Éditeur", "Version", "Installé le", "Taille", "Type"]
-        self.t_prog = make_table(cols); self.t_apps = make_table(cols)
+        self.t_prog = make_table(cols); self.t_apps = make_table([*cols, "Avis"])
+        self.t_apps.horizontalHeaderItem(len(cols)).setToolTip(
+            "Sans risque : Windows fonctionne pareil sans elle. Au choix : utile selon votre usage, ou peut contenir vos "
+            "données. À garder : d'autres fonctions en dépendent. Vide : application inconnue du catalogue.")
         self.tabs.addTab(self.t_prog, "Programmes"); self.tabs.addTab(self.t_apps, "Applications du Store")
         lay.addWidget(self.tabs, 1)
         self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
@@ -76,10 +81,16 @@ class UninstallPage(LazyPage):
             t.setRowCount(len(rows))
             for r, p in enumerate(rows):
                 date = p.install_date
-                fill_row(t, r, [p.name, p.publisher, p.version,
-                                ("/".join(reversed(date.split("-"))) if date else "", date),
-                                (human_size(p.size_kb * 1024) if p.size_kb else "", p.size_kb),
-                                p.scope], data=p)
+                cells: list = [p.name, p.publisher, p.version,
+                               ("/".join(reversed(date.split("-"))) if date else "", date),
+                               (human_size(p.size_kb * 1024) if p.size_kb else "", p.size_kb), p.scope]
+                tip = storeapps.advice(p.package) if p.store else None
+                if tip is not None:
+                    cells.append((tip.label, storeapps.RANK[tip.level], ADVICE_COLOR.get(tip.level)))
+                fill_row(t, r, cells, data=p)
+                cell = t.item(r, len(cells) - 1)
+                if tip is not None and tip.about and cell is not None:
+                    cell.setToolTip(f"{tip.label} : {tip.about}")
             t.setSortingEnabled(True)
             restore_selection(t, keep, key)
             t.resizeColumnsToContents()
@@ -131,9 +142,16 @@ class UninstallPage(LazyPage):
         Une entrée « Utilisateur » (HKCU) peut être écrite par n'importe quel programme :
         un désinstalleur non signé lancé en administrateur mérite donc une vérification.
         """
-        text = f"Désinstaller « {p.name} » ?\n\nLe désinstalleur du programme va s'ouvrir : suivez ses étapes."
         if p.store:
+            tip = storeapps.advice(p.package)
+            text = (f"Désinstaller « {p.name} » ?\n\nWindows la retire de votre compte, avec ses données. Elle se "
+                    "réinstalle en général depuis le Microsoft Store.")
+            if tip.about:
+                text += f"\n\nAvis : {tip.label.lower()}. {tip.about}."
+            if tip.level == "keep":
+                text += "\n\n⚠ D'autres fonctions de Windows ou des jeux peuvent en dépendre : mieux vaut la garder."
             return text
+        text = f"Désinstaller « {p.name} » ?\n\nLe désinstalleur du programme va s'ouvrir : suivez ses étapes."
         from supcleaner.core.winfiles import describe, exe_from_command
         exe = exe_from_command(p.uninstall)
         with wait_cursor():

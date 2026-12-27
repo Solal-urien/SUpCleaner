@@ -150,7 +150,8 @@ def test_shortcut_target_from_the_executable(monkeypatch, tmp_path):
 
 def test_every_data_file_is_in_the_pyinstaller_recipe():
     spec = (ROOT / "SUpCleaner.spec").read_text(encoding="utf-8")
-    kinds = {p.suffix for p in (ROOT / "supcleaner").rglob("*") if p.is_file()} - {".py", ".pyc"}
+    assets = ROOT / "supcleaner" / "assets"        # copié en entier par la recette
+    kinds = {p.suffix for p in (ROOT / "supcleaner").rglob("*") if p.is_file() and p.parent != assets} - {".py", ".pyc"}
     assert kinds <= {".yaml", ".svg", ".ico", ".png"}, f"type de fichier absent de SUpCleaner.spec : {kinds}"
     assert '"*.yaml"' in spec and '"*.svg"' in spec and '"assets" / "*"' in spec
 

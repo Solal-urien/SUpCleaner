@@ -1,5 +1,7 @@
 supcleaner/__init__.py
 supcleaner/__main__.py
+supcleaner/assets/storeapps-LICENSE.txt
+supcleaner/assets/storeapps.json
 supcleaner/assets/supcleaner.ico
 supcleaner/assets/supcleaner.png
 supcleaner/cleaning/__init__.py
@@ -40,6 +42,7 @@ supcleaner/gui/common.py
 supcleaner/gui/disk_page.py
 supcleaner/gui/duplicates_page.py
 supcleaner/gui/extensions_page.py
+supcleaner/gui/fast_start.py
 supcleaner/gui/french.py
 supcleaner/gui/health_page.py
 supcleaner/gui/history_chart.py
@@ -68,6 +71,7 @@ supcleaner/perf/optimizer.py
 supcleaner/perf/processes.py
 supcleaner/privacy.py
 supcleaner/startup/__init__.py
+supcleaner/storeapps.py
 supcleaner/system/__init__.py
 supcleaner/system/disks.py
 supcleaner/system/faststart.py
@@ -117,6 +121,7 @@ tests/test_v0170.py
 tests/test_v04.py
 tests/test_v05.py
 tests/test_v110.py
+tests/test_v120.py
 tests/test_winapp2.py
 tools/build_exe.py
 tools/check.py

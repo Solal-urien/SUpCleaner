@@ -50,7 +50,7 @@ class Row:
 
 
 REBOOT_DAYS = 7
-REBOOT_WHY = ("La NSA (agence de cybersécurité américaine) conseille de redémarrer son ordinateur au moins une fois par "
+REBOOT_WHY = ("La NSA (agence de sécurité américaine) conseille de redémarrer son ordinateur au moins une fois par "
               "semaine : cela retire certains programmes malveillants qui ne vivent qu'en mémoire. Source : « Best "
               "Practices for Securing Your Home Network », NSA, 2023. Redémarrer termine aussi les mises à jour.")
 

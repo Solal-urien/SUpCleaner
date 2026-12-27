@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QMessa
                                QTabWidget, QVBoxLayout)
 
 from supcleaner import startup as st
+from supcleaner.gui.fast_start import FastStartBar
 from supcleaner.gui.common import (LazyPage, BAD, GOOD, MUTED, WARN, fill_row, make_table, page_header,
                                 remember_selection, restore_selection, run_bg, selected_data, try_action)
 
@@ -34,6 +35,8 @@ class StartupPage(LazyPage):
         self.btn_refresh = QPushButton("Actualiser"); self.btn_refresh.clicked.connect(self.refresh)
         opts.addWidget(self.btn_refresh)
         lay.addLayout(opts)
+        self.fast = FastStartBar(is_admin)
+        lay.addWidget(self.fast)
 
         self.tabs = QTabWidget()
         self.t_prog = make_table(["État", "Programme", "Éditeur", "Signature", "Portée", "Entrée",
@@ -69,6 +72,7 @@ class StartupPage(LazyPage):
     # ------------------------------------------------------------------
     def refresh(self) -> None:
         self.btn_refresh.setEnabled(False)
+        self.fast.refresh()
         self.status.setText("Lecture des éléments de démarrage et vérification des signatures…")
         run_bg(self, st.collect, self._loaded_items, self.ms_tasks.isChecked(), self.win_svc.isChecked(),
                on_error=self._failed)

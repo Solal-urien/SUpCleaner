@@ -64,6 +64,7 @@ FIXES = {
     "perf": ("Ouvrir « Mise en veille des programmes »", "page:perf"),
     "disk": ("Ouvrir « Analyse du disque »", "page:disk"),
     "hardware": ("Ouvrir « Matériel »", "page:hardware"),
+    "privacy": ("Ouvrir « Confidentialité »", "page:privacy"),
     "fast_off": ("Désactiver le démarrage rapide", "fast_off"),
     "fast_on": ("Activer le démarrage rapide", "fast_on"),
 }
@@ -488,6 +489,17 @@ def pitr_check(p: Pitr) -> Check:
                  if p.on else "", about, WINDOWS, "recovery")
 
 
+def privacy_check(back: list) -> Check:
+    """Réglages de confidentialité réactivés : une information, sans effet sur la note."""
+    about = ("Une mise à jour de Windows peut réactiver un réglage coupé. SUpCleaner compare avec ce qu'il a coupé, "
+             "sans rien recouper de lui-même.")
+    if not back:
+        return Check("Windows", "Confidentialité", "info", "aucun réglage réactivé", about=about, basis=SUPCLEANER)
+    return Check("Windows", "Confidentialité", "info", f"{len(back)} réglage(s) réactivé(s) : "
+                 + ", ".join(s.label for s in back), "Coupez-les de nouveau si vous n'avez pas fait ce choix vous-même.",
+                 about, SUPCLEANER, "privacy")
+
+
 def fast_check(f: FastStart) -> Check:
     """Une information, sans effet sur la note : les deux choix se défendent."""
     name, P = "Démarrage rapide", "Performances"
@@ -671,7 +683,7 @@ def collect(is_admin: bool, progress: Callable[[str], None] | None = None,
     from supcleaner.core import ps
     from supcleaner.system import faststart, hardware, pitr, restore
     from supcleaner.updates import drivers, software
-    from supcleaner import startup
+    from supcleaner import privacy, startup
 
     now = now or datetime.now(timezone.utc)
     steps: dict[str, tuple[str, Callable]] = {
@@ -683,6 +695,7 @@ def collect(is_admin: bool, progress: Callable[[str], None] | None = None,
         "software": ("logiciels à mettre à jour", lambda: (software.list_upgrades(), software.load_ignored())),
         "restore": ("points de restauration", lambda: (restore.status(), restore.list_points()) if is_admin else (None, [])),
         "pitr": ("restauration à un instant donné", lambda: pitr.status(is_admin)),
+        "privacy": ("réglages de confidentialité", privacy.reverted),
         "fast": ("démarrage rapide", faststart.status),
         "local": ("espace disque, mémoire et fichiers temporaires", _local),
     }
@@ -728,6 +741,8 @@ def build(raw: dict, errors: dict, is_admin: bool, now: datetime) -> list[Check]
         out.append(_unknown("Windows", "Points de restauration", errors.get("restore", "?")))
     out.append(pitr_check(raw["pitr"]) if "pitr" in raw
                else _unknown("Windows", "Restauration à un instant donné", errors.get("pitr", "?")))
+    out.append(privacy_check(raw["privacy"]) if "privacy" in raw
+               else _unknown("Windows", "Confidentialité", errors.get("privacy", "?")))
     out.append(fast_check(raw["fast"]) if "fast" in raw
                else _unknown("Performances", "Démarrage rapide", errors.get("fast", "?")))
     loc = raw.get("local")

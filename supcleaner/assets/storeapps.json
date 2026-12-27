@@ -1,0 +1,661 @@
+{
+ "source": "Win11Debloat (github.com/Raphire/Win11Debloat), licence MIT, voir storeapps-LICENSE.txt ; avis revus pour SUpCleaner",
+ "apps": {
+  "4DF9E0F8.Netflix": [
+   "safe",
+   "Application du service de streaming Netflix"
+  ],
+  "5319275A.WhatsAppDesktop": [
+   "choice",
+   "Application de messagerie de Meta avec appels audio et vidéo"
+  ],
+  "9426MICRO-STARINTERNATION.BusinessCenter": [
+   "choice",
+   "Paramètres, diagnostics et optimisation des performances des appareils MSI"
+  ],
+  "9426MICRO-STARINTERNATION.MSICenter": [
+   "choice",
+   "Paramètres de l'appareil et surveillance des performances MSI"
+  ],
+  "AcerIncorporated.AcerCareCenterS": [
+   "choice",
+   "Informations sur l'appareil et outils de diagnostic et de maintenance Acer"
+  ],
+  "AcerIncorporated.AcerRegistration": [
+   "choice",
+   "Application d'enregistrement des produits Acer"
+  ],
+  "ACGMediaPlayer": [
+   "safe",
+   "Lisez des fichiers audio et vidéo locaux avec sous-titres et diffusion DLNA"
+  ],
+  "ActiproSoftwareLLC": [
+   "choice",
+   "Applications Actipro, dont l'éditeur de texte et de code Code Writer"
+  ],
+  "AD2F1837.HPAIExperienceCenter": [
+   "choice",
+   "Application HP préinstallée sur certains PC HP avec IA"
+  ],
+  "AD2F1837.HPConnectedMusic": [
+   "choice",
+   "Ancienne application HP pour la musique locale, les bibliothèques iTunes et les services de streaming"
+  ],
+  "AD2F1837.HPConnectedPhotopoweredbySnapfish": [
+   "choice",
+   "Ancienne application HP pour synchroniser des photos, les partager avec Snapfish et commander des tirages"
+  ],
+  "AD2F1837.HPDesktopSupportUtilities": [
+   "choice",
+   "Affiche le modèle, le numéro de série et les informations du BIOS du PC HP"
+  ],
+  "AD2F1837.HPEasyClean": [
+   "choice",
+   "Désactive temporairement les périphériques d'entrée pour le nettoyage"
+  ],
+  "AD2F1837.HPFileViewer": [
+   "choice",
+   "Visionneuse de fichiers HP ; formats pris en charge non confirmés"
+  ],
+  "AD2F1837.HPJumpStarts": [
+   "choice",
+   "Configuration du PC HP, enregistrement du produit et recommandations d'applications"
+  ],
+  "AD2F1837.HPPCHardwareDiagnosticsWindows": [
+   "choice",
+   "Teste le matériel du PC, comme la mémoire et le stockage, pour diagnostiquer les pannes"
+  ],
+  "AD2F1837.HPPowerManager": [
+   "choice",
+   "Surveillez l'état de la batterie et gérez la charge sur les ordinateurs portables HP compatibles"
+  ],
+  "AD2F1837.HPPrinterControl": [
+   "choice",
+   "Imprimez, numérisez et gérez les imprimantes HP compatibles"
+  ],
+  "AD2F1837.HPPrivacySettings": [
+   "choice",
+   "Gérez les préférences de confidentialité et de partage des données des applications HP"
+  ],
+  "AD2F1837.HPQuickDrop": [
+   "choice",
+   "Logiciel OEM HP pour le transfert rapide de fichiers entre appareils (abandonné)"
+  ],
+  "AD2F1837.HPQuickTouch": [
+   "choice",
+   "Composant HP QuickTouch ; fonction exacte non confirmée"
+  ],
+  "AD2F1837.HPRegistration": [
+   "choice",
+   "Logiciel OEM HP d'enregistrement du produit"
+  ],
+  "AD2F1837.HPSupportAssistant": [
+   "choice",
+   "Logiciel OEM HP d'assistance, de mises à jour et de résolution des problèmes"
+  ],
+  "AD2F1837.HPSureShieldAI": [
+   "choice",
+   "Utilitaire HP ; fonction exacte non confirmée"
+  ],
+  "AD2F1837.HPSystemInformation": [
+   "choice",
+   "Affiche le modèle, le numéro de série et les informations du BIOS du PC HP"
+  ],
+  "AD2F1837.HPWelcome": [
+   "choice",
+   "Application d'accueil et d'assistance HP"
+  ],
+  "AD2F1837.HPWorkWell": [
+   "choice",
+   "Rappels de pause, exercices d'étirement et conseils pour une utilisation plus saine du PC (abandonné)"
+  ],
+  "AD2F1837.myHP": [
+   "choice",
+   "Paramètres des appareils HP, assistance et fonctions d'impression sur les appareils compatibles"
+  ],
+  "AD2F1837.OMENCommandCenter": [
+   "choice",
+   "Centre de jeu HP pour surveiller les performances et régler les paramètres de l'appareil"
+  ],
+  "AdobeSystemsIncorporated.AdobeCreativeCloudExpress": [
+   "choice",
+   "Application de design d'Adobe pour créer des publications pour les réseaux sociaux, des flyers et des vidéos"
+  ],
+  "AdobeSystemsIncorporated.AdobePhotoshopExpress": [
+   "safe",
+   "Retouchez des photos, supprimez des objets et des arrière-plans et annotez des captures d'écran"
+  ],
+  "Amazon.com.Amazon": [
+   "safe",
+   "Application d'achats Amazon"
+  ],
+  "AmazonVideo.PrimeVideo": [
+   "safe",
+   "Application du service de streaming Amazon Prime Video"
+  ],
+  "Asphalt8Airborne": [
+   "safe",
+   "Courses d'arcade avec voitures, motos et parties multijoueurs"
+  ],
+  "AutodeskSketchBook": [
+   "choice",
+   "Ancienne application de dessin et de croquis d'Autodesk (abandonné)"
+  ],
+  "B9ECED6F.ASUSPCAssistant": [
+   "choice",
+   "Paramètres, diagnostics et assistance pour les appareils ASUS, y compris les commandes de batterie et de ventilation sur les modèles compatibles"
+  ],
+  "B9ECED6F.Glidex": [
+   "choice",
+   "Application ASUS de partage d'écran et de transfert de fichiers entre appareils"
+  ],
+  "B9ECED6F.ScreenPadMaster": [
+   "choice",
+   "Gestion des fenêtres ASUS et commandes du ScreenPad sur les modèles compatibles"
+  ],
+  "BytedancePte.Ltd.TikTok": [
+   "safe",
+   "Application de vidéos courtes TikTok"
+  ],
+  "CaesarsSlotsFreeCasino": [
+   "safe",
+   "Jeu de machines à sous de casino"
+  ],
+  "Clipchamp.Clipchamp": [
+   "choice",
+   "Créez et montez des vidéos avec découpage, sous-titres et audio"
+  ],
+  "COOKINGFEVER": [
+   "safe",
+   "Jeu de cuisine et de gestion du temps dans des restaurants"
+  ],
+  "CyberLinkMediaSuiteEssentials": [
+   "choice",
+   "Suite logicielle multimédia (souvent préinstallée par les fabricants OEM)"
+  ],
+  "DellInc.DellDigitalDelivery": [
+   "choice",
+   "Logiciel OEM Dell de livraison des logiciels préachetés (abandonné)"
+  ],
+  "DellInc.DellMobileConnect": [
+   "choice",
+   "Connectez des téléphones Android et des iPhone à un PC Dell (abandonné)"
+  ],
+  "DellInc.DellSupportAssistforPCs": [
+   "choice",
+   "Outil OEM Dell d'assistance, de diagnostic et de mise à jour"
+  ],
+  "Disney.37853FC22B2CE": [
+   "safe",
+   "Application du service de streaming Disney+"
+  ],
+  "DisneyMagicKingdoms": [
+   "safe",
+   "Jeu de construction de parc à thème Disney"
+  ],
+  "DrawboardPDF": [
+   "choice",
+   "Consultez, modifiez et annotez des documents PDF avec un stylet, au toucher ou à la souris"
+  ],
+  "Duolingo-LearnLanguagesforFree": [
+   "safe",
+   "Application d'apprentissage des langues"
+  ],
+  "E046963F.LenovoCompanion": [
+   "choice",
+   "Application centrale OEM Lenovo pour les paramètres de l'appareil, les mises à jour et l'assistance"
+  ],
+  "E0469640.SmartAppearance": [
+   "choice",
+   "Effets de caméra et améliorations des appels vidéo Lenovo"
+  ],
+  "FACEBOOK.FACEBOOK": [
+   "safe",
+   "Application de réseau social Facebook"
+  ],
+  "Facebook.Instagram": [
+   "safe",
+   "Application de réseau social Instagram"
+  ],
+  "FarmVille2CountryEscape": [
+   "safe",
+   "Jeu de simulation agricole"
+  ],
+  "flaregamesGmbH.RoyalRevolt": [
+   "safe",
+   "Menez vos troupes et lancez des sorts pour conquérir des châteaux dans des combats d'action et de stratégie"
+  ],
+  "Flipboard": [
+   "safe",
+   "Agrégateur d'actualités et de réseaux sociaux présenté sous forme de magazine"
+  ],
+  "HiddenCity": [
+   "safe",
+   "Jeu d'aventure et de puzzles à objets cachés"
+  ],
+  "HULULLC.HULUPLUS": [
+   "safe",
+   "Application du service de streaming Hulu"
+  ],
+  "iHeartRadio": [
+   "safe",
+   "Écoutez la radio en direct, de la musique et des podcasts"
+  ],
+  "king.com.BubbleWitch3Saga": [
+   "safe",
+   "Jeu de puzzle de tir de bulles avec des défis magiques"
+  ],
+  "king.com.CandyCrushSaga": [
+   "safe",
+   "Jeu de puzzle d'alignement de trois bonbons"
+  ],
+  "king.com.CandyCrushSodaSaga": [
+   "safe",
+   "Puzzles d'alignement de trois bonbons avec des niveaux et modes de jeu sur le thème du soda"
+  ],
+  "LenovoCompanyLimited.LenovoVantageService": [
+   "choice",
+   "Composant de service en arrière-plan de Lenovo Vantage"
+  ],
+  "LGElectronics.LGMonitorApp": [
+   "choice",
+   "Installe les utilitaires compatibles avec les moniteurs LG. Windows Update peut réinstaller cette application lorsqu'un moniteur LG est connecté"
+  ],
+  "LinkedInforWindows": [
+   "safe",
+   "Application de réseau professionnel LinkedIn"
+  ],
+  "MarchofEmpires": [
+   "safe",
+   "Jeu de stratégie"
+  ],
+  "Microsoft.3DBuilder": [
+   "safe",
+   "Logiciel de modélisation 3D de base (abandonné)"
+  ],
+  "Microsoft.549981C3F5F10": [
+   "safe",
+   "Assistant vocal Microsoft Cortana (abandonné)"
+  ],
+  "Microsoft.BingFinance": [
+   "safe",
+   "Application d'actualités financières et de suivi des marchés de Microsoft"
+  ],
+  "Microsoft.BingFoodAndDrink": [
+   "safe",
+   "Application de recettes et d'actualités culinaires (abandonnée)"
+  ],
+  "Microsoft.BingHealthAndFitness": [
+   "safe",
+   "Application de suivi et d'actualités sur la santé et la forme (abandonnée)"
+  ],
+  "Microsoft.BingNews": [
+   "safe",
+   "Flux d'actualités personnalisés et alertes de dernière minute"
+  ],
+  "Microsoft.BingSearch": [
+   "choice",
+   "Recherche web de Microsoft Bing (s'intègre à la recherche Windows)"
+  ],
+  "Microsoft.BingSports": [
+   "safe",
+   "Application d'actualités et de résultats sportifs (abandonnée)"
+  ],
+  "Microsoft.BingTranslator": [
+   "safe",
+   "Application de traduction Microsoft pour Windows (abandonnée)"
+  ],
+  "Microsoft.BingTravel": [
+   "safe",
+   "Application de planification de voyages et d'actualités touristiques (abandonnée)"
+  ],
+  "Microsoft.BingWeather": [
+   "safe",
+   "Application de prévisions météo de Microsoft"
+  ],
+  "Microsoft.Edge": [
+   "keep",
+   "Navigateur par défaut de Windows. AVERTISSEMENT : la suppression de cette application retire aussi le seul navigateur de Windows Sandbox et pourrait affecter d'autres applications"
+  ],
+  "Microsoft.GamingApp": [
+   "choice",
+   "Application de jeu Xbox pour Windows, requise pour installer certains jeux PC"
+  ],
+  "Microsoft.GetHelp": [
+   "keep",
+   "Nécessaire pour certains outils de résolution des problèmes de Windows 11 et interactions avec l'assistance"
+  ],
+  "Microsoft.Getstarted": [
+   "safe",
+   "Conseils et guides pour utiliser les fonctionnalités de Windows (déprécié)"
+  ],
+  "Microsoft.M365Companions": [
+   "choice",
+   "Applications de la barre des tâches pour les calendriers, contacts et fichiers Microsoft 365 (en cours de retrait)"
+  ],
+  "Microsoft.Messaging": [
+   "safe",
+   "Recevez des SMS sur les forfaits et la facturation sur les PC compatibles avec le réseau mobile ; envoi de messages impossible"
+  ],
+  "Microsoft.Microsoft3DViewer": [
+   "safe",
+   "Visionneuse de modèles 3D (abandonnée)"
+  ],
+  "Microsoft.MicrosoftJournal": [
+   "choice",
+   "Prenez des notes manuscrites et dessinez des croquis avec un stylet"
+  ],
+  "Microsoft.MicrosoftOfficeHub": [
+   "choice",
+   "Conversation IA, création de contenu, recherche de fichiers et accès aux applications Microsoft 365"
+  ],
+  "Microsoft.MicrosoftPCManager": [
+   "safe",
+   "Outil de nettoyage et d'optimisation du système Microsoft PC Manager (souvent préinstallé)"
+  ],
+  "Microsoft.MicrosoftPowerBIForWindows": [
+   "safe",
+   "Application Windows du service d'analyse décisionnelle Power BI (abandonnée)"
+  ],
+  "Microsoft.MicrosoftSolitaireCollection": [
+   "safe",
+   "Collection de jeux de cartes solitaire"
+  ],
+  "Microsoft.MicrosoftStickyNotes": [
+   "choice",
+   "Créez des notes sur le bureau et synchronisez-les entre vos appareils"
+  ],
+  "Microsoft.MixedReality.Portal": [
+   "safe",
+   "Portail pour les casques Windows Mixed Reality (déprécié)"
+  ],
+  "Microsoft.MSPaint": [
+   "choice",
+   "Application de dessin 3D (abandonnée)"
+  ],
+  "Microsoft.NetworkSpeedTest": [
+   "safe",
+   "Mesurez les débits de téléchargement et d'envoi ainsi que la latence du réseau"
+  ],
+  "Microsoft.Office.OneNote": [
+   "choice",
+   "Application de prise de notes numérique (version Universal Windows Platform ; abandonnée)"
+  ],
+  "Microsoft.Office.Sway": [
+   "safe",
+   "Créez et partagez des présentations, rapports et récits interactifs"
+  ],
+  "Microsoft.OneConnect": [
+   "safe",
+   "Choisissez un forfait de données mobiles pour un PC compatible doté d'une carte SIM prise en charge"
+  ],
+  "Microsoft.OneDrive": [
+   "choice",
+   "Synchronisez et sauvegardez vos fichiers avec le stockage cloud OneDrive"
+  ],
+  "Microsoft.OutlookForWindows": [
+   "choice",
+   "Application de courrier et calendrier pour les comptes Microsoft et les autres comptes pris en charge"
+  ],
+  "Microsoft.Paint": [
+   "choice",
+   "Dessinez, rognez, redimensionnez et retouchez des images"
+  ],
+  "Microsoft.PCManager": [
+   "safe",
+   "Outil de nettoyage et d'optimisation du système Microsoft PC Manager (souvent préinstallé)"
+  ],
+  "Microsoft.People": [
+   "choice",
+   "Stocke et organise les contacts pour Courrier et Calendrier (abandonné)"
+  ],
+  "Microsoft.PowerAutomateDesktop": [
+   "choice",
+   "Automatisez les tâches répétitives sur PC avec des flux de bureau"
+  ],
+  "Microsoft.Print3D": [
+   "safe",
+   "Préparez des modèles 3D pour l'impression (déprécié)"
+  ],
+  "Microsoft.RemoteDesktop": [
+   "choice",
+   "Application cliente Bureau à distance (version Microsoft Store ; abandonnée)"
+  ],
+  "Microsoft.ScreenSketch": [
+   "choice",
+   "Capturez, annotez, enregistrez et partagez vos captures d'écran"
+  ],
+  "Microsoft.SkypeApp": [
+   "safe",
+   "Application de communication Skype, version Universal Windows Platform (abandonnée)"
+  ],
+  "Microsoft.StartExperiencesApp": [
+   "choice",
+   "Cette application alimente les widgets Windows (Mon flux)"
+  ],
+  "Microsoft.SurfaceHub": [
+   "choice",
+   "Paramètres et assistance pour les appareils Surface, y compris les commandes de charge intelligente sur les modèles compatibles"
+  ],
+  "Microsoft.Todos": [
+   "choice",
+   "Application de liste de tâches et de gestion des tâches"
+  ],
+  "Microsoft.Whiteboard": [
+   "choice",
+   "Application de tableau blanc collaboratif numérique"
+  ],
+  "Microsoft.WidgetsPlatformRuntime": [
+   "choice",
+   "Runtime requis pour le fonctionnement des widgets Windows"
+  ],
+  "Microsoft.Windows.AIHub": [
+   "safe",
+   "Découvrez les fonctionnalités et applications IA pour les PC Copilot+"
+  ],
+  "Microsoft.Windows.DevHome": [
+   "safe",
+   "Tableau de bord et utilitaire de configuration d'outils pour les développeurs (abandonné)"
+  ],
+  "Microsoft.Windows.Photos": [
+   "choice",
+   "Affichez et organisez vos photos et vidéos, et retouchez vos images"
+  ],
+  "Microsoft.WindowsAlarms": [
+   "choice",
+   "Application pour les alarmes, les minuteurs, le chronomètre et les sessions de concentration"
+  ],
+  "Microsoft.WindowsCalculator": [
+   "choice",
+   "Calculs standards, scientifiques et graphiques, et conversion d'unités"
+  ],
+  "Microsoft.WindowsCamera": [
+   "choice",
+   "Prenez des photos et enregistrez des vidéos avec une caméra intégrée ou connectée"
+  ],
+  "Microsoft.windowscommunicationsapps": [
+   "choice",
+   "Suite d'applications Courrier et Calendrier (abandonnée)"
+  ],
+  "Microsoft.WindowsFeedbackHub": [
+   "safe",
+   "Application permettant d'envoyer des commentaires à Microsoft sur Windows"
+  ],
+  "Microsoft.WindowsMaps": [
+   "safe",
+   "Application de cartes et de navigation (abandonnée)"
+  ],
+  "Microsoft.WindowsNotepad": [
+   "choice",
+   "Créez et modifiez des fichiers texte brut, des notes et des scripts"
+  ],
+  "Microsoft.WindowsSoundRecorder": [
+   "choice",
+   "Enregistrez le son d'un microphone et écoutez vos enregistrements"
+  ],
+  "Microsoft.WindowsStore": [
+   "keep",
+   "Installez et mettez à jour les applications et jeux Windows. Attention : supprimer le Store peut compliquer l'installation et la récupération des applications"
+  ],
+  "Microsoft.WindowsTerminal": [
+   "keep",
+   "Fenêtre de commandes par défaut de Windows 11 (PowerShell, invite de commandes)"
+  ],
+  "Microsoft.Xbox.TCUI": [
+   "keep",
+   "Fournit les cartes de profil Xbox, les invitations et d'autres interfaces Xbox dans les jeux"
+  ],
+  "Microsoft.XboxApp": [
+   "safe",
+   "Ancienne application Xbox Console Companion (abandonnée)"
+  ],
+  "Microsoft.XboxGameOverlay": [
+   "choice",
+   "Superposition en jeu faisant partie de Xbox Game Bar. Cette application est nécessaire pour certains jeux. Attention : désinstaller cette application peut réduire les performances des jeux sur les PC équipés de certains processeurs modernes."
+  ],
+  "Microsoft.XboxGamingOverlay": [
+   "choice",
+   "Cette application fournit une superposition en jeu et une intégration aux services Xbox. Cette application est nécessaire pour certains jeux. Attention : désinstaller cette application peut réduire les performances des jeux sur les PC équipés de certains processeurs modernes."
+  ],
+  "Microsoft.XboxIdentityProvider": [
+   "keep",
+   "Framework de connexion Xbox, requis pour certains jeux et services Xbox"
+  ],
+  "Microsoft.XboxSpeechToTextOverlay": [
+   "keep",
+   "Transcription et synthèse vocale pour le chat des jeux compatibles. Attention : ce composant Windows peut être difficile à réinstaller après suppression"
+  ],
+  "Microsoft.YourPhone": [
+   "choice",
+   "Connectez un téléphone Android ou un iPhone pour recevoir les notifications, consulter les messages et passer des appels sur votre PC"
+  ],
+  "Microsoft.ZuneMusic": [
+   "choice",
+   "Lisez les fichiers audio et vidéo locaux et organisez votre bibliothèque musicale"
+  ],
+  "Microsoft.ZuneVideo": [
+   "choice",
+   "Application de lecture de contenus vidéo achetés (les nouvelles locations et les achats ont été arrêtés)"
+  ],
+  "MicrosoftCorporationII.MicrosoftFamily": [
+   "choice",
+   "Application de gestion du temps d'écran familial, des filtres de contenu et des rapports d'activité"
+  ],
+  "MicrosoftCorporationII.QuickAssist": [
+   "choice",
+   "Partage d'écran et contrôle à distance pour résoudre les problèmes du PC"
+  ],
+  "MicrosoftCorporationII.Windows365": [
+   "choice",
+   "Client pour les bureaux à distance et les PC cloud (remplace l'application Bureau à distance)"
+  ],
+  "MicrosoftTeams": [
+   "choice",
+   "Ancienne application Teams pour les conversations et appels personnels"
+  ],
+  "MicrosoftWindows.Client.WebExperience": [
+   "choice",
+   "Permet de fournir et de mettre à jour certaines fonctionnalités, comme les widgets, via le Microsoft Store"
+  ],
+  "MicrosoftWindows.CrossDevice": [
+   "choice",
+   "Intégration des appareils mobiles avec les fonctions de l'Explorateur de fichiers et de caméra"
+  ],
+  "MSTeams": [
+   "choice",
+   "Conversations, appels et réunions pour les comptes professionnels, scolaires et personnels"
+  ],
+  "NYTCrossword": [
+   "safe",
+   "Application de mots croisés du New York Times"
+  ],
+  "OneCalendar": [
+   "choice",
+   "Consultez et gérez les calendriers de plusieurs comptes au même endroit"
+  ],
+  "PandoraMediaInc": [
+   "safe",
+   "Application de streaming musical Pandora"
+  ],
+  "PhototasticCollage": [
+   "safe",
+   "Application de création de collages photo"
+  ],
+  "PicsArt-PhotoStudio": [
+   "safe",
+   "Application de retouche photo et de création"
+  ],
+  "PolarrPhotoEditorAcademicEdition": [
+   "safe",
+   "Retouchez vos photos avec des filtres, des réglages de couleur et des masques sélectifs"
+  ],
+  "SAMSUNGELECTRONICSCO.LTD.Bixby": [
+   "choice",
+   "Commandes vocales pour les applications, fichiers et paramètres sur les Galaxy Book compatibles"
+  ],
+  "SAMSUNGELECTRONICSCO.LTD.PCGallery": [
+   "choice",
+   "Galerie de photos et de vidéos Samsung"
+  ],
+  "SAMSUNGELECTRONICSCO.LTD.PENUP": [
+   "choice",
+   "Application Samsung de dessin et de coloriage"
+  ],
+  "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording": [
+   "choice",
+   "Enregistrez l'écran et la webcam sur les Galaxy Book compatibles"
+  ],
+  "SAMSUNGELECTRONICSCO.LTD.SamsungStudio": [
+   "choice",
+   "Application de montage vidéo Samsung"
+  ],
+  "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome": [
+   "choice",
+   "Lanceur d'applications Samsung et guides des fonctionnalités pour Galaxy Book"
+  ],
+  "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows": [
+   "choice",
+   "Application Samsung pour connecter, surveiller et contrôler les appareils de la maison connectée"
+  ],
+  "SAMSUNGELECTRONICSCoLtd.MultiControl": [
+   "choice",
+   "Application Samsung de partage du clavier et de la souris entre appareils Galaxy compatibles"
+  ],
+  "SAMSUNGELECTRONICSCoLtd.SamsungFlux": [
+   "choice",
+   "Application Samsung de connexion entre téléphone et PC, de partage de fichiers et de synchronisation des notifications"
+  ],
+  "SAMSUNGELECTRONICSCoLtd.SamsungNotes": [
+   "choice",
+   "Notes, écriture manuscrite et annotations PDF sur les Galaxy Book compatibles"
+  ],
+  "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare": [
+   "choice",
+   "Application Samsung de partage de fichiers entre appareils à proximité"
+  ],
+  "SAMSUNGELECTRONICSCoLtd.SecondScreen": [
+   "choice",
+   "Application Samsung pour utiliser une tablette Galaxy compatible comme écran supplémentaire du PC"
+  ],
+  "Sidia.LiveWallpaper": [
+   "safe",
+   "Fonds d'écran statiques et animés pour Samsung Galaxy Book"
+  ],
+  "SlingTV": [
+   "safe",
+   "Application du service de télévision en direct Sling TV"
+  ],
+  "SpotifyAB.SpotifyMusic": [
+   "choice",
+   "Écoutez de la musique et des podcasts et gérez vos playlists"
+  ],
+  "TuneInRadio": [
+   "safe",
+   "Écoutez la radio en direct, du sport, des actualités et des podcasts"
+  ],
+  "WinZipUniversal": [
+   "choice",
+   "Utilitaire de compression et d'extraction de fichiers (version Universal Windows Platform)"
+  ]
+ }
+}
