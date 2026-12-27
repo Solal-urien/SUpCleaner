@@ -122,6 +122,7 @@ tests/test_v04.py
 tests/test_v05.py
 tests/test_v110.py
 tests/test_v120.py
+tests/test_v121.py
 tests/test_winapp2.py
 tools/build_exe.py
 tools/check.py

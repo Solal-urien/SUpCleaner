@@ -213,6 +213,7 @@ PROCESS_KEYWORDS = [
     (r"\boutlook\b", ["olk.exe", "OUTLOOK.EXE"]), (r"\bslack\b", ["slack.exe"]),
     (r"\bclipchamp\b", ["Clipchamp.exe"]), (r"\bonedrive\b", ["OneDrive.exe"]),
     (r"\bmicrosoft office\b", ["WINWORD.EXE", "EXCEL.EXE", "POWERPNT.EXE", "OUTLOOK.EXE"]),
+    (r"\bwindows notepad\b", ["Notepad.exe"]),
     (r"\bwhatsapp\b", ["WhatsApp.exe", "WhatsApp.Root.exe"]),
 ]
 
@@ -227,6 +228,9 @@ SENSITIVE = [
      "Efface des journaux de diagnostic de Windows (utiles en cas de panne et pour le bilan de santé)."),
     (r"\.net framework", "Contient le cache d'installation de .NET, utile pour réparer .NET."),
     (r"windows update", "À faire seulement après le redémarrage qui termine une mise à jour Windows."),
+    (r"windows notepad", "Supprime les onglets du Bloc-notes, y compris les notes jamais enregistrées."),
+    (r"windows clock", "Supprime les alarmes et les minuteurs de l'application Horloge."),
+    (r"web storage", "Supprime les données gardées par les sites : déconnexions, brouillons et réglages perdus."),
     (r"unsaved|autorecover|recovery", "Supprime les copies de récupération de documents non enregistrés."),
 ]
 
