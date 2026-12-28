@@ -214,6 +214,7 @@ PROCESS_KEYWORDS = [
     (r"\bclipchamp\b", ["Clipchamp.exe"]), (r"\bonedrive\b", ["OneDrive.exe"]),
     (r"\bmicrosoft office\b", ["WINWORD.EXE", "EXCEL.EXE", "POWERPNT.EXE", "OUTLOOK.EXE"]),
     (r"\bwindows notepad\b", ["Notepad.exe"]),
+    (r"\bclipchamp\b", ["Clipchamp.exe"]),
     (r"\bwhatsapp\b", ["WhatsApp.exe", "WhatsApp.Root.exe"]),
 ]
 
@@ -229,6 +230,8 @@ SENSITIVE = [
     (r"\.net framework", "Contient le cache d'installation de .NET, utile pour réparer .NET."),
     (r"windows update", "À faire seulement après le redémarrage qui termine une mise à jour Windows."),
     (r"windows notepad", "Supprime les onglets du Bloc-notes, y compris les notes jamais enregistrées."),
+    (r"clipchamp", "Vide un espace où l'éditeur vidéo peut garder des projets ou des médias."),
+    (r"ableton live", "Supprime aussi les données de récupération après un plantage de Live : enregistrez vos projets."),
     (r"windows clock", "Supprime les alarmes et les minuteurs de l'application Horloge."),
     (r"web storage", "Supprime les données gardées par les sites : déconnexions, brouillons et réglages perdus."),
     (r"unsaved|autorecover|recovery", "Supprime les copies de récupération de documents non enregistrés."),

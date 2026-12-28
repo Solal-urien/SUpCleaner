@@ -93,7 +93,7 @@ def dedupe(entries: list[ScanEntry]) -> None:
 
 def clean(rules: list[Rule], entries: list[ScanEntry], ctx: Context,
           history: History | None = None) -> CleanReport:
-    report = CleanReport(simulated=ctx.settings.simulation)
+    report = CleanReport(simulated=False)
     t0 = time.perf_counter()
     ctx.refresh_processes()
     by_id = {r.id: r for r in rules}
@@ -107,7 +107,7 @@ def clean(rules: list[Rule], entries: list[ScanEntry], ctx: Context,
         if proc:   # programme ouvert depuis l'analyse : toucher à ses fichiers pourrait les abîmer
             report.errors.append(f"{rule.label} : ignoré, {proc} a été ouvert depuis l'analyse")
             continue
-        ctx.progress(f"{'Simulation' if report.simulated else 'Nettoyage'} : {rule.label}")
+        ctx.progress(f"Nettoyage : {rule.label}")
         t_rule = time.perf_counter()
         try:
             rule.clean(entry, ctx, report)

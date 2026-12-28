@@ -15,7 +15,6 @@ DEFAULT_COOKIE_WHITELIST = [
 
 @dataclass
 class Settings:
-    simulation: bool = True          # (29) activé par défaut : rien n'est supprimé
     secure_passes: int = 0           # (20) 0 = suppression normale, 1/3/7 passes
     temp_min_age_hours: int = 24     # fichiers temp récents ignorés (souvent en cours d'usage)
     cookie_whitelist: list[str] = field(default_factory=lambda: list(DEFAULT_COOKIE_WHITELIST))

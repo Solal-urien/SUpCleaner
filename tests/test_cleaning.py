@@ -33,7 +33,7 @@ def make_files(root: Path, n=3, size=100, age_h=0):
 
 
 def ctx(**kw):
-    s = Settings(simulation=kw.pop("simulation", False), **kw)
+    s = Settings(**kw)
     return Context(settings=s)
 
 
@@ -51,12 +51,10 @@ def test_file_rule_scan_and_clean(tmp_path):
     assert len(list((tmp_path / "local" / "Temp").iterdir())) == 2
 
 
-def test_simulation_deletes_nothing(tmp_path):
+def test_scan_deletes_nothing(tmp_path):
     make_files(tmp_path / "c", n=4, size=10)
     rule = FileRule({"id": "t", "name": "C", "targets": [{"path": str(tmp_path / "c")}]}, "Windows")
-    c = ctx(simulation=True)
-    rep = engine.clean([rule], [rule.scan(c)], c)
-    assert rep.simulated and rep.bytes_freed == 40
+    assert engine.scan([rule], ctx())[0].bytes == 40
     assert len(list((tmp_path / "c").iterdir())) == 4
 
 

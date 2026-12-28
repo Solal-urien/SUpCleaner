@@ -26,6 +26,8 @@ class RecycleBinRule(Rule):
     name = "Corbeille"
     section = "Windows"
     group = "Système"
+    default = False              # filet de sécurité des autres pages : à vider en connaissance de cause
+    warning = "Vérifiez son contenu avant : les restes, doublons et programmes retirés par SUpCleaner y sont."
 
     def available(self) -> bool:
         return IS_WIN

@@ -3,15 +3,15 @@
 Nettoyeur et optimiseur pour Windows 11, gratuit et sans publicité, écrit en Python avec PySide6
 (Qt pour Python). Tout est en français, et rien n'est supprimé sans que tu l'aies demandé.
 
-- **Nettoyage** de Windows, des navigateurs et des applications, avec un mode simulation activé par défaut
+- **Nettoyage** de Windows, des navigateurs et des applications, avec une analyse qui montre tout avant de supprimer
 - **Bilan de santé** : sécurité, mises à jour, intégrité de Windows, disque, matériel, note sur 100
 - **Confidentialité** : diagnostics facultatifs, recommandations, publicité, Recall, avec retour en arrière
 - **Démarrage, extensions, désinstalleur** et restes de logiciels (Corbeille, sauvegarde du registre)
 - **Doublons, analyse du disque, mise en veille des programmes, mode jeu**
 - **Mises à jour** des logiciels (winget) et des pilotes (Windows Update)
 
-> **À lire avant usage.** SUpCleaner supprime des fichiers et modifie des réglages de Windows. Commence en
-> mode simulation et crée un point de restauration. Logiciel fourni sans garantie (licence MIT).
+> **À lire avant usage.** SUpCleaner supprime des fichiers et modifie des réglages de Windows. Lis le
+> résultat de l'analyse avant de nettoyer et crée un point de restauration. Logiciel fourni sans garantie (licence MIT).
 > Projet indépendant, sans lien avec CCleaner, Piriform ou Gen Digital.
 
 ## Installer (sans Python)
@@ -61,7 +61,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v1.3.1; git push origin v1.3.1
+git tag v1.4.0; git push origin v1.4.0
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -87,8 +87,8 @@ Le plus simple : Paramètres > « Créer un raccourci sur le Bureau » (une fois
 
 Ou bien double-clique sur `SUpCleaner.bat`, qui lance l'appli en administrateur.
 
-**Au premier lancement, le mode simulation est activé** : « Simuler le nettoyage »
-affiche ce qui serait supprimé sans rien toucher. Décoche-le pour nettoyer pour de vrai.
+**« Analyser » ne supprime jamais rien** : l'analyse affiche ce qui peut être libéré. Décoche ce que tu veux
+garder, puis « Nettoyer » supprime après confirmation.
 
 ## Vérification du code
 
@@ -158,7 +158,7 @@ et sa page dans `gui/`, sur le même modèle.
 | 20 | Suppression sécurisée 1/3/7 passes | ✅ |
 | 27 | Interface sombre/claire | ✅ |
 | 28 | Historique + graphique | ✅ |
-| 29 | Mode simulation | ✅ |
+| 29 | Mode simulation (remplacé par l'analyse en 1.4.0) | ✅ |
 | 3+ | Règles communautaires winapp2.ini (fichiers ; registre à venir) | ✅ 0.2 |
 | | Rapport d'analyse anonymisé (bouton « Exporter le rapport ») | ✅ 0.2 |
 | 9 | Démarrage : registre, dossiers, tâches planifiées, services (activer, désactiver, supprimer, restaurer) | ✅ 0.3 |
@@ -216,6 +216,7 @@ et sa page dans `gui/`, sur le même modèle.
 | | Règles communautaires du Bloc-notes, de l'Horloge et du stockage des sites : confirmation demandée avant tout nettoyage (notes non enregistrées, alarmes) | ✅ 1.2.1 |
 | | Paramètres : « Ajouter à la barre des tâches » ; bilan : redémarrage direct dans le BIOS pour activer le démarrage sécurisé ; mises à jour : signale les applications Microsoft 365 Companion, abandonnées | ✅ 1.3.0 |
 | | Extensions : les modules internes des versions récentes de Firefox ne sont plus affichés comme « Hors store » | ✅ 1.3.1 |
+| | Nettoyage en trois étapes (choisir, analyser, nettoyer), sans mode simulation ; restes : services de Windows, signature des programmes et modules audio pris en compte ; Corbeille et historiques décochés par défaut ; confirmation avant les règles Clipchamp et Ableton Live | ✅ 1.4.0 |
 
 ## Sauvegardes et retours en arrière
 

@@ -1,4 +1,4 @@
-"""Onglet Paramètres : simulation, suppression sécurisée (20), liste blanche de cookies (4), thème."""
+"""Onglet Paramètres : suppression sécurisée (20), liste blanche de cookies (4), thème."""
 from __future__ import annotations
 
 import threading
@@ -25,7 +25,6 @@ PIN_WAIT_S = 120                 # temps laissé pour répondre à la question d
 
 class SettingsPage(QWidget):
     theme_changed = Signal(str)
-    simulation_changed = Signal(bool)
     rules_changed = Signal()
     new_version = Signal(str)        # numéro de la version à annoncer
 
@@ -40,10 +39,6 @@ class SettingsPage(QWidget):
 
         # --- Général
         g = QGroupBox("Général"); f = QFormLayout(g)
-        self.sim = QCheckBox("Activer le mode simulation par défaut")
-        self.sim.setChecked(self.s.simulation)
-        self.sim.toggled.connect(self._sim)
-        f.addRow(self.sim)
         self.theme = QComboBox(); self.theme.addItems(["Sombre", "Clair"])
         self.theme.setCurrentIndex(0 if self.s.theme == "dark" else 1)
         self.theme.currentIndexChanged.connect(self._theme)
@@ -283,10 +278,6 @@ class SettingsPage(QWidget):
     def _set(self, key, value) -> None:
         setattr(self.s, key, value)
         self.s.save()
-
-    def _sim(self, on: bool) -> None:
-        self._set("simulation", on)
-        self.simulation_changed.emit(on)
 
     def _theme(self, i: int) -> None:
         self._set("theme", "dark" if i == 0 else "light")

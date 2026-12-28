@@ -9,7 +9,8 @@ TEXT = """
 <p>SUpCleaner <b>supprime des fichiers</b> et <b>modifie des réglages de Windows</b>.
 Rien ne se fait sans votre demande, mais quelques précautions évitent les mauvaises surprises :</p>
 <ul>
-<li>{simulation}</li>
+<li><b>Dans Nettoyage, « Analyser » ne supprime rien</b> : l'analyse montre ce qui peut être libéré. Seul
+« Nettoyer » supprime, après confirmation.</li>
 <li><b>Créez un point de restauration</b> (page du même nom) avant une grosse modification. Il permet de
 revenir en arrière pour Windows, mais ne sauvegarde pas vos documents.</li>
 <li><b>Lisez ce qui est coché</b> : certaines règles effacent des mots de passe enregistrés, des cookies
@@ -17,9 +18,6 @@ ou un historique. Dans le doute, laissez la case vide.</li>
 </ul>
 <p>Logiciel gratuit, fourni sans garantie (licence MIT).</p>
 """
-SIM_ON = ("<b>Le mode simulation est activé</b> : un nettoyage montre ce qui serait supprimé, sans rien effacer. "
-          "Il ne concerne que la page Nettoyage.")
-SIM_OFF = "<b>Le mode simulation est désactivé</b> : un nettoyage efface réellement les fichiers."
 
 
 class WelcomeDialog(QDialog):
@@ -30,7 +28,7 @@ class WelcomeDialog(QDialog):
         self.setMinimumWidth(560)
         lay = QVBoxLayout(self); lay.setContentsMargins(24, 20, 24, 16); lay.setSpacing(12)
         title = QLabel("Bienvenue dans SUpCleaner"); title.setObjectName("title"); lay.addWidget(title)
-        text = QLabel(TEXT.format(simulation=SIM_ON if settings.simulation else SIM_OFF))
+        text = QLabel(TEXT)
         text.setWordWrap(True); lay.addWidget(text)
         self.updates = QCheckBox("M'avertir quand une nouvelle version de SUpCleaner existe")
         self.updates.setChecked(settings.check_new_version); lay.addWidget(self.updates)

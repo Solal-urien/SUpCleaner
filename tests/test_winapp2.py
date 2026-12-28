@@ -54,7 +54,7 @@ def build(tmp_path):
 
 
 def ctx():
-    c = Context(Settings(simulation=False)); c._procs = set()
+    c = Context(Settings()); c._procs = set()
     return c
 
 

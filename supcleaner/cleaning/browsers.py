@@ -254,12 +254,12 @@ def _chromium_rules(b: Browser) -> list[Rule]:
             ("Service Worker/CacheStorage", "*"), ("Service Worker/ScriptCache", "*"),
             ("DawnGraphiteCache", "*"), ("DawnWebGPUCache", "*"),
         ], root_files=["ShaderCache", "GrShaderCache", "GraphiteDawnCache"]),
-        BrowserRule(b, "history", "Historique", sql=[
+        BrowserRule(b, "history", "Historique", default=False, sql=[
             SqlOp("History", "visits", "SELECT COUNT(*) FROM visits",
                   ["DELETE FROM visits", "DELETE FROM urls", "DELETE FROM keyword_search_terms",
                    "DELETE FROM segment_usage", "DELETE FROM segments"]),
         ], files=[("Visited Links", "*"), ("Top Sites", "*")]),
-        BrowserRule(b, "downloads", "Historique des téléchargements", sql=[
+        BrowserRule(b, "downloads", "Historique des téléchargements", default=False, sql=[
             SqlOp("History", "downloads", "SELECT COUNT(*) FROM downloads",
                   ["DELETE FROM downloads_url_chains", "DELETE FROM downloads"]),
         ]),
@@ -287,13 +287,13 @@ def _firefox_rules(b: Browser) -> list[Rule]:
     return [
         BrowserRule(b, "cache", "Cache Internet", local=True,
                     files=[("cache2", "*"), ("startupCache", "*"), ("thumbnails", "*")]),
-        BrowserRule(b, "history", "Historique", sql=[
+        BrowserRule(b, "history", "Historique", default=False, sql=[
             SqlOp("places.sqlite", "moz_historyvisits", "SELECT COUNT(*) FROM moz_historyvisits",
                   ["DELETE FROM moz_historyvisits", "DELETE FROM moz_inputhistory",
                    # Garde les URL des favoris (foreign_count > 0)
                    "DELETE FROM moz_places WHERE foreign_count = 0"]),
         ]),
-        BrowserRule(b, "downloads", "Historique des téléchargements", sql=[
+        BrowserRule(b, "downloads", "Historique des téléchargements", default=False, sql=[
             SqlOp("places.sqlite", "moz_annos",
                   "SELECT COUNT(*) FROM moz_annos WHERE anno_attribute_id IN "
                   "(SELECT id FROM moz_anno_attributes WHERE name LIKE 'downloads/%')",

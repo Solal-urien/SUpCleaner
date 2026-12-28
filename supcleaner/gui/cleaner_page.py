@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QApplication, QFileDialog, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
                                QMessageBox,
                                QPushButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
@@ -20,8 +20,8 @@ from supcleaner.gui.common import cancel_button
 ROLE_RULE = Qt.UserRole
 
 
-STEPS_HINT = ("1. Cochez les éléments, 2. cliquez sur « Analyser » pour voir ce qui serait supprimé, "
-              "3. cliquez sur « Nettoyer » (disponible après l'analyse).")
+STEPS_HINT = ("Cochez, analysez pour voir la place occupée, décochez ce que vous voulez garder, puis nettoyez. "
+              "Rien n'est supprimé avant l'étape 3.")
 
 class CleanerPage(QWidget):
     cleaned = Signal()  # pour rafraîchir l'historique
@@ -71,37 +71,38 @@ class CleanerPage(QWidget):
         lay.addWidget(self.tree, 1)
 
         self.status = QLabel(""); self.status.setObjectName("muted"); self.status.setWordWrap(True)
-        lay.addWidget(self.status)
+        line = QHBoxLayout(); line.addWidget(self.status, 1)
+        self.btn_cancel = cancel_button(); self.btn_cancel.clicked.connect(self._cancel)
+        line.addWidget(self.btn_cancel)
+        lay.addLayout(line)
 
-        row = QHBoxLayout()
-        self.sim = QCheckBox("Mode simulation (rien n'est supprimé)")
-        self.sim.setChecked(self.settings.simulation)
-        self.sim.toggled.connect(self._on_sim)
-        row.addWidget(self.sim)
+        # Trois étapes, de gauche à droite ; la troisième s'active quand l'analyse a trouvé quelque chose
+        steps = QHBoxLayout(); steps.setSpacing(12)
+
+        def step(title: str, *buttons: QPushButton) -> None:
+            box = QGroupBox(title); inner = QHBoxLayout(box); inner.setContentsMargins(4, 4, 4, 0)
+            for b in buttons:
+                inner.addWidget(b)
+            steps.addWidget(box, len(buttons))
+
         b_rec = QPushButton("Sélection recommandée")
         b_rec.setToolTip("Coche les règles sans risque ; décoche données personnelles, journaux et .NET")
         b_rec.clicked.connect(lambda: self.apply_selection(engine.recommended))
         b_none = QPushButton("Tout décocher")
         b_none.clicked.connect(lambda: self.apply_selection(lambda r: False))
-        row.addWidget(b_rec); row.addWidget(b_none)
-        row.addStretch()
-        lay.addLayout(row)
-        row = QHBoxLayout(); row.addStretch()        # deux lignes : la fenêtre tient sur un petit écran
+        step("1. Choisir", b_rec, b_none)
+        self.btn_scan = QPushButton("Analyser")
+        self.btn_scan.setToolTip("Mesure ce qui peut être libéré. Ne supprime rien.")
+        self.btn_scan.clicked.connect(self.start_scan)
         self.btn_report = QPushButton("Exporter le rapport"); self.btn_report.setEnabled(False)
         self.btn_report.setToolTip("Statistiques anonymisées de la dernière analyse (sans chemins ni noms de fichiers)")
         self.btn_report.clicked.connect(self.export_report)
-        row.addWidget(self.btn_report)
-        self.btn_cancel = cancel_button()
-        self.btn_scan = QPushButton("Analyser")
+        step("2. Analyser (ne supprime rien)", self.btn_scan, self.btn_report)
         self.btn_clean = QPushButton()
-        self._update_clean_button()
-        self._on_sim(self.settings.simulation, save=False)
-        self.btn_cancel.clicked.connect(self._cancel)
-        self.btn_scan.clicked.connect(self.start_scan)
         self.btn_clean.clicked.connect(self.start_clean)
-        for b in (self.btn_cancel, self.btn_scan, self.btn_clean):
-            row.addWidget(b)
-        lay.addLayout(row)
+        step("3. Nettoyer (supprime)", self.btn_clean)
+        lay.addLayout(steps)
+        self._update_clean_button()
 
     def _populate(self) -> None:
         self.tree.blockSignals(True)
@@ -192,7 +193,8 @@ class CleanerPage(QWidget):
         self.tree.viewport().update()
         self.settings.save()
         n = len(self.checked_rules())
-        self.summary.setText(f"{n} règle(s) cochée(s). Lancez une analyse.")
+        self.summary.setText(f"{n} règle(s) cochée(s).")
+        self._update_clean_button()
 
     def checked_rules(self) -> list[Rule]:
         return [self.rule_by_id[it.data(0, ROLE_RULE)] for it in self._rule_items()
@@ -204,21 +206,30 @@ class CleanerPage(QWidget):
             r = self.rule_by_id[rid]
             self.settings.set_rule_checked(rid, item.checkState(0) == Qt.Checked, r.default)
             self.settings.save()
+            self._update_clean_button()
 
-    def _on_sim(self, on: bool, save: bool = True) -> None:
-        self.btn_clean.setText("Simuler le nettoyage" if on else "Nettoyer")
-        self.btn_clean.setObjectName("primary" if on else "danger")
-        self.btn_clean.style().unpolish(self.btn_clean); self.btn_clean.style().polish(self.btn_clean)
-        if save:
-            self.settings.simulation = on
-            self.settings.save()
+    def _to_clean(self) -> list[ScanEntry]:
+        """Résultats de l'analyse dont la case est toujours cochée."""
+        checked = {r.id for r in self.checked_rules()}
+        return [e for rid, e in self.entries.items() if rid in checked and e.count and not e.skipped_reason]
 
     def _update_clean_button(self, busy: bool = False) -> None:
-        """Le nettoyage porte sur la dernière analyse : sans analyse, le bouton dit pourquoi il est grisé."""
-        ready = bool(self.entries)
-        self.btn_clean.setEnabled(not busy and ready)
-        self.btn_clean.setToolTip("" if ready else "Lancez d'abord « Analyser » : le nettoyage supprime "
-                                  "exactement ce que l'analyse a trouvé.")
+        """Le bouton annonce la place libérée par les cases cochées, et dit pourquoi il est grisé."""
+        entries = self._to_clean()
+        total = sum(e.bytes for e in entries)
+        self.btn_clean.setText(f"Nettoyer ({human_size(total)})" if total else "Nettoyer")
+        self.btn_clean.setEnabled(not busy and bool(entries))
+        self.btn_clean.setToolTip("Demande une confirmation" if entries else
+                                  "Rien à nettoyer parmi les cases cochées" if self.entries else
+                                  "Lancez d'abord l'analyse : le nettoyage supprime exactement ce qu'elle a trouvé")
+        # Couleur sur l'étape suivante : analyser d'abord, puis nettoyer
+        for b, name in ((self.btn_scan, "" if entries else "primary"), (self.btn_clean, "danger" if entries else "")):
+            if b.objectName() != name:
+                b.setObjectName(name)
+                b.style().unpolish(b); b.style().polish(b)
+        new = [r for r in self.checked_rules() if r.id not in self.entries] if self.entries and not busy else []
+        if new:
+            self.status.setText(f"{len(new)} case(s) cochée(s) depuis l'analyse : relancez-la pour les inclure.")
 
     def _busy(self, on: bool) -> None:
         self.btn_cancel.setVisible(on)
@@ -260,7 +271,8 @@ class CleanerPage(QWidget):
         n = sum(e.count for e in entries if not e.skipped_reason)
         self.summary.setText(f"{human_size(total)} récupérables, {n} éléments.")
         self.status.setText("Analyse annulée." if self.ctx.cancel.is_set()
-                            else f"Analyse terminée. Cliquez sur « {self.btn_clean.text()} » pour continuer.")
+                            else "Analyse terminée, rien n'a été supprimé. Décochez ce que vous voulez garder, puis "
+                                 "cliquez sur « Nettoyer ».")
         self._busy(False)
         self._offer_close_browsers(entries)
 
@@ -309,37 +321,42 @@ class CleanerPage(QWidget):
 
     # ----------------------------------------------------------- Nettoyage
     def start_clean(self) -> None:
-        checked = {r.id for r in self.checked_rules()}
-        entries = [e for rid, e in self.entries.items() if rid in checked]
-        if not self.settings.simulation:
-            confirmed = self._confirm_sensitive(entries)
-            if confirmed is None:
-                return
-            entries = confirmed
-            warns = [f"• {self.rule_by_id[e.rule_id].label} : "
-                     f"{self.rule_by_id[e.rule_id].warning}"
-                     for e in entries if self.rule_by_id[e.rule_id].warning and e.count
-                     and not self.rule_by_id[e.rule_id].sensitive]
-            total = sum(e.bytes for e in entries if not e.skipped_reason)
-            msg = f"Supprimer définitivement {human_size(total)} ?"
-            if self.settings.secure_passes:
-                msg += f"\n\nSuppression sécurisée : {self.settings.secure_passes} passe(s) (plus lent)."
-            if warns:
-                msg += "\n\nAttention :\n" + "\n".join(warns)
-            if QMessageBox.question(self, "Confirmer le nettoyage", msg) != QMessageBox.Yes:
-                return
+        entries = self._confirm_sensitive(self._to_clean())
+        if not entries or not self._confirm(entries):
+            return
         self.ctx = Context(self.settings, self.is_admin)
         self._busy(True)
         w = workers.start(self, engine.clean, self.rules, entries, self.ctx, self.history,
                           on_done=self._clean_done, on_error=self._failed, on_progress=self.status.setText)
         self.ctx.progress = w.progress.emit
 
+    def _confirm(self, entries: list[ScanEntry]) -> bool:
+        """Dernière question avant suppression : les plus gros éléments, et « Annuler » par défaut."""
+        big = sorted(entries, key=lambda e: -e.bytes)
+        lines = [f"• {self.rule_by_id[e.rule_id].label} : {human_size(e.bytes) if e.bytes else f'{e.count} élément(s)'}"
+                 for e in big[:10]]
+        if len(big) > 10:
+            lines.append(f"… et {len(big) - 10} autre(s) règle(s), {human_size(sum(e.bytes for e in big[10:]))}")
+        warns = [f"⚠ {self.rule_by_id[e.rule_id].label} : {self.rule_by_id[e.rule_id].warning}" for e in entries
+                 if self.rule_by_id[e.rule_id].warning and not self.rule_by_id[e.rule_id].sensitive]
+        if self.settings.secure_passes:
+            warns.append(f"Suppression sécurisée : {self.settings.secure_passes} passe(s) (plus lent).")
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Confirmer le nettoyage")
+        box.setText(f"Supprimer définitivement {human_size(sum(e.bytes for e in entries))} ?\n"
+                    "Ces fichiers ne passent pas par la Corbeille.")
+        box.setInformativeText("\n".join(lines) + ("\n\n" + "\n".join(warns) if warns else ""))
+        yes = box.addButton("Nettoyer", QMessageBox.DestructiveRole)
+        box.setDefaultButton(box.addButton("Annuler", QMessageBox.RejectRole))
+        box.exec()
+        return box.clickedButton() is yes
+
     def _clean_done(self, rep: CleanReport) -> None:
         self._busy(False)
         self.last_clean = rep
-        verb = "seraient libérés" if rep.simulated else "libérés"
         self.summary.setText(
-            f"{human_size(rep.bytes_freed)} {verb} : {rep.files_deleted} fichiers, "
+            f"{human_size(rep.bytes_freed)} libérés : {rep.files_deleted} fichiers, "
             f"{rep.items_deleted} autres éléments, en {rep.duration_s:.1f} s.")
         self.status.setText(f"{len(rep.errors)} fichier(s) ignoré(s) (verrouillés ou protégés)."
                             if rep.errors else "Terminé sans erreur.")

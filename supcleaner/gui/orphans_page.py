@@ -28,8 +28,9 @@ class OrphansPage(LazyPage):
             "(Program Files, ProgramData, AppData) et les raccourcis qui pointent vers un fichier disparu. "
             "Un dossier n'est proposé que si aucun programme installé ne le revendique et que rien ne "
             "l'utilise (processus, service, démarrage, PATH). Les dossiers de Windows et des fabricants de "
-            "matériel ne sont jamais proposés. Confiance élevée : à supprimer sans crainte ; faible : modifié "
-            "récemment, à vérifier. Suppression = Corbeille."))
+            "matériel ne sont jamais proposés. Confiance élevée : très probablement un vrai reste ; faible : "
+            "sert peut-être encore (récent, ou modules audio). Suppression = Corbeille : gardez-la pleine quelques "
+            "jours, le temps de vérifier que vos logiciels s'ouvrent."))
         self.table = make_table(["Confiance", "Type", "Nom", "Emplacement", "Taille", "Fichiers", "Modifié le",
                                  "Raison"], stretch_col=7)
         self.table.itemDoubleClicked.connect(lambda *_: self._open())

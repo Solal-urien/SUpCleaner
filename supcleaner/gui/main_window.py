@@ -76,7 +76,6 @@ class MainWindow(QMainWindow):
         self.prefs.cleaner_page = self.cleaner
         self.cleaner.cleaned.connect(self.hist.refresh)
         self.prefs.theme_changed.connect(lambda t: theme.apply(QApplication.instance(), t))
-        self.prefs.simulation_changed.connect(self.cleaner.sim.setChecked)
         self.prefs.rules_changed.connect(self.cleaner.reload_rules)
 
         self.startup = StartupPage(is_admin)

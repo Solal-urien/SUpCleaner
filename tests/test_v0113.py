@@ -30,7 +30,7 @@ def reg(monkeypatch):
 
 
 def real(**kw) -> Context:
-    return Context(Settings(simulation=False, **kw), is_admin=True)
+    return Context(Settings(**kw), is_admin=True)
 
 
 # ------------------------------------------------------------------ suppression de fichiers
@@ -255,9 +255,9 @@ def test_service_that_refuses_to_stop_is_still_restored_on_wake():
 
 
 # ------------------------------------------------------------------ réglages
-def test_unreadable_settings_fall_back_to_simulation():
+def test_unreadable_settings_fall_back_to_defaults():
     Settings.path().write_text("[1, 2]", encoding="utf-8")
-    assert Settings.load().simulation is True
+    assert Settings.load() == Settings()
 
 
 # ------------------------------------------------------------------ anonymisation et journal

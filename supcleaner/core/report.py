@@ -97,7 +97,6 @@ def build(entries: list[ScanEntry], rules: dict, settings: Settings, is_admin: b
         pass
     add("")
     add("## Paramètres")
-    add(f"- Mode simulation : {'oui' if settings.simulation else 'non'}")
     add(f"- Âge minimal des fichiers temporaires : {settings.temp_min_age_hours} h")
     add(f"- Suppression sécurisée : {settings.secure_passes or 'non'}"
         + (" passe(s)" if settings.secure_passes else ""))
@@ -171,7 +170,6 @@ def build(entries: list[ScanEntry], rules: dict, settings: Settings, is_admin: b
 
     if clean_report is not None:
         add("## Dernier nettoyage")
-        add(f"- Type : {'simulation' if clean_report.simulated else 'réel'}")
         add(f"- Libéré : {human_size(clean_report.bytes_freed)}, fichiers : {clean_report.files_deleted}, "
             f"autres : {clean_report.items_deleted}, durée : {clean_report.duration_s:.1f} s")
         reasons: Counter[str] = Counter()
@@ -181,7 +179,7 @@ def build(entries: list[ScanEntry], rules: dict, settings: Settings, is_admin: b
             + (f" ({_fmt_counter(reasons, top=5)})" if reasons else ""))
         add("")
         if clean_report.per_rule:
-            add("| Règle | " + ("Libérable" if clean_report.simulated else "Libéré") + " | Durée |")
+            add("| Règle | " + "Libéré" + " | Durée |")
             add("|---|---:|---:|")
             for label, b in sorted(clean_report.per_rule.items(), key=lambda kv: -kv[1]):
                 t = clean_report.per_rule_time.get(label)
