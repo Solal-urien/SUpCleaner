@@ -22,12 +22,13 @@ def reg(monkeypatch):
 
 
 @pytest.mark.parametrize("hive, key", [("HKLM", APP_PATH), ("HKCU", APP_PATH), ("HKLM", CLIENT)])
-def test_registered_browser_must_still_be_on_disk(reg, monkeypatch, hive, key):
-    exe = r"C:\Program Files\Mozilla Firefox\firefox.exe"
+def test_registered_browser_must_still_be_on_disk(reg, tmp_path, hive, key):
+    exe = tmp_path / "Mozilla Firefox" / "firefox.exe"        # jamais le vrai dossier : Firefox est installé sur GitHub Actions
     assert not browsers.installed(FIREFOX)
     reg.put(hive, key, {"": f'"{exe}"'})
     assert not browsers.installed(FIREFOX)                 # inscription oubliée par une désinstallation
-    monkeypatch.setattr(browsers.os.path, "exists", lambda p: p == exe)
+    exe.parent.mkdir()
+    exe.touch()
     assert browsers.installed(FIREFOX)
 
 
