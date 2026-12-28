@@ -51,6 +51,8 @@ def test_delivery_optimization(monkeypatch, tmp_path):
     monkeypatch.setattr(sp.DeliveryOptimizationRule, "folder", str(tmp_path))
     (tmp_path / "a").write_bytes(b"x" * 300)
     (tmp_path / "b").write_bytes(b"x" * 100)
+    waits = []
+    monkeypatch.setattr(sp.time, "sleep", waits.append)
     rule, ran = sp.DeliveryOptimizationRule(), []
     user, admin = Context(Settings()), Context(Settings())
     user.is_admin, admin.is_admin = False, True
@@ -69,6 +71,26 @@ def test_delivery_optimization(monkeypatch, tmp_path):
     rep = CleanReport(simulated=False)
     rule.clean(found, admin, rep)
     assert len(ran) == 1 and rep.bytes_freed == 300          # ce que Windows a gardé n'est pas compté
+    assert rep.files_deleted == 1 and len(waits) == rule.wait_s
+    assert len(rep.notes) == 1 and "100 o encore présents" in rep.notes[0] and not rep.errors
+
+    def late(script, timeout=60):
+        monkeypatch.setattr(sp.time, "sleep", lambda _s: (tmp_path / "b").unlink())
+        return ""
+    monkeypatch.setattr(ps, "run", late)
+    rep = CleanReport(simulated=False)
+    rule.clean(rule.scan(admin), admin, rep)
+    assert rep.bytes_freed == 100 and rep.notes == []        # supprimé juste après la commande
+
+    (tmp_path / "gros").write_bytes(b"x" * 1000)
+    (tmp_path / "petit").write_bytes(b"x" * 10)
+    found = rule.scan(admin)
+    monkeypatch.setattr(ps, "run", lambda script, timeout=60: (tmp_path / "gros").unlink())
+    monkeypatch.setattr(sp.time, "sleep", lambda _s: pytest.fail("attente inutile"))
+    rep = CleanReport(simulated=False)
+    rule.clean(found, admin, rep)
+    assert (rep.bytes_freed, rep.files_deleted, rep.notes) == (1000, 1, [])      # un petit reste est normal
+    (tmp_path / "petit").unlink()
 
     def fail(script, timeout=60):
         raise ps.PowerShellError("refusé")

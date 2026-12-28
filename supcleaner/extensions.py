@@ -14,7 +14,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from supcleaner.cleaning.browsers import BROWSERS, Browser
+from supcleaner.cleaning.browsers import BROWSERS, Browser, installed
 
 BROAD_HOSTS = {"<all_urls>", "*://*/*", "http://*/*", "https://*/*", "*://*/"}
 SENSITIVE = {
@@ -190,6 +190,10 @@ def collect() -> list[Extension]:
             except Exception:  # un profil illisible ne bloque pas les autres, mais on le note
                 from supcleaner.core.log import log
                 log.warning(f"Extensions illisibles : {b.name}, profil {prof.name}", exc_info=True)
+    gone = {b.key for b in BROWSERS if any(e.browser == b.key for e in out) and not installed(b)}
+    for e in out:
+        if e.browser in gone:            # données laissées par un navigateur retiré : l'extension ne tourne plus
+            e.browser_name += " (désinstallé)"
     out.sort(key=lambda e: (e.browser_name, e.profile, e.name.lower()))
     return out
 

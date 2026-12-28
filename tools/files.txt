@@ -91,6 +91,7 @@ supcleaner/updates/windows.py
 tests/conftest.py
 tests/test_admin.py
 tests/test_browser_databases.py
+tests/test_browser_presence.py
 tests/test_build.py
 tests/test_busy_bar.py
 tests/test_cleaner_page.py

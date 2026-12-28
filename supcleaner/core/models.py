@@ -41,6 +41,7 @@ class CleanReport:
     files_deleted: int = 0
     items_deleted: int = 0
     errors: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)       # ce qui reste à la fin, et pourquoi
     per_rule: dict[str, int] = field(default_factory=dict)  # rule name -> bytes
     per_rule_time: dict[str, float] = field(default_factory=dict)  # rule name -> secondes
     duration_s: float = 0.0

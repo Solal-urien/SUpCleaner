@@ -6,6 +6,8 @@ et chaque base est sauvegardée avant modification dans %LOCALAPPDATA%\\SUpClean
 """
 from __future__ import annotations
 
+import ntpath
+import os
 import shutil
 import sqlite3
 from dataclasses import dataclass
@@ -13,9 +15,10 @@ from datetime import datetime
 from pathlib import Path
 
 from supcleaner.cleaning.base import Context, Rule
-from supcleaner.core import fs
+from supcleaner.core import fs, registry
 from supcleaner.core.models import CleanReport, ScanEntry
 from supcleaner.core.paths import data_dir, expand
+from supcleaner.core.winfiles import exe_from_command
 
 
 # ---------------------------------------------------------------------------
@@ -61,6 +64,26 @@ BROWSERS = [
     Browser("firefox", "Mozilla Firefox", "firefox", r"%APPDATA%\Mozilla\Firefox\Profiles", ["firefox.exe"],
             local_root=r"%LOCALAPPDATA%\Mozilla\Firefox\Profiles"),
 ]
+
+
+def installed(b: Browser) -> bool:
+    """Le programme est-il encore là ? Ses profils (favoris, mots de passe) restent après une désinstallation.
+
+    Windows note l'emplacement des navigateurs à deux endroits du registre ; ceux du Store ont un alias.
+    """
+    exe = b.processes[0]
+    alias = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WindowsApps", exe)
+    if os.path.lexists(alias):
+        return True
+    clients = r"Software\Clients\StartMenuInternet"
+    for hive, view in (("HKLM", 64), ("HKLM", 32), ("HKCU", 64)):
+        keys = [rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{exe}"]
+        keys += [rf"{clients}\{k}\shell\open\command" for k in registry.REG.subkeys(hive, clients, view)]
+        for key in keys:
+            path = exe_from_command(str(registry.REG.values(hive, key, view).get("") or ""))
+            if ntpath.basename(path).casefold() == exe and os.path.exists(path):
+                return True
+    return False
 
 
 # ---------------------------------------------------------------------------

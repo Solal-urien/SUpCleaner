@@ -15,11 +15,11 @@ INDICATORS = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Targe
 SCRIPT = r"""
 $o.Upgrade=T { @(Get-ChildItem 'HKLM:\%s' -ErrorAction Stop | ForEach-Object {
   $v=Get-ItemProperty $_.PSPath; [pscustomobject]@{Name=$_.PSChildName; UpgEx="$($v.UpgEx)"; Red="$($v.RedReason)"} }) }
-$o.Hw=T { $c=@(Get-CimInstance Win32_Processor -ErrorAction Stop)[0]
+$o.Hw=T { $c=@(Get-CimInstance Win32_Processor -ErrorAction Stop)[0]; $s=Get-CimInstance Win32_ComputerSystem
   $f=(Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0').'Platform Specific Field 1'
   [pscustomobject]@{Maker="$($c.Manufacturer)"; Cpu="$($c.Name)"; Kind="$($c.Description)"; Field=$f;
     Bits=[int]$c.DataWidth; Mhz=[int]$c.MaxClockSpeed; Threads=[int]$c.NumberOfLogicalProcessors;
-    Ram=[int64](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory;
+    Virt=$c.VirtualizationFirmwareEnabled; Hypervisor=$s.HypervisorPresent; Ram=[int64]$s.TotalPhysicalMemory;
     Disk=[int64](Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'").Size} }
 """ % INDICATORS
 

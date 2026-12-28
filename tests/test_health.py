@@ -437,3 +437,15 @@ def test_optional_drivers_inform_without_changing_the_score():
     c = health.optional_drivers_check([U()])
     assert c.level == "info" and "Pilote audio" in c.value and c.fix == "drivers"
     assert health.score([ok, c]) == 100
+
+
+@pytest.mark.parametrize("virt, hypervisor, fix", [
+    (False, False, "firmware"),            # cas réel : « Isolation du noyau » absente de Sécurité Windows
+    (False, True, "devicesecurity"),       # un hyperviseur tourne : la virtualisation fonctionne
+    (True, False, "devicesecurity"), (None, None, "devicesecurity")])
+def test_memory_integrity_explains_a_missing_setting(virt, hypervisor, fix):
+    d = dict(HEALTHY, Hvci={"Running": [0], "Configured": [0]}, Hw={"Virt": virt, "Hypervisor": hypervisor})
+    c = by_name(health.security_checks(d, True), "Intégrité de la mémoire")
+    assert c.level == "warn" and c.fix == fix
+    assert ("virtualisation coupée" in c.value) is (fix == "firmware")
+    assert ("masquer" if fix == "firmware" else "n'apparaît pas") in c.advice

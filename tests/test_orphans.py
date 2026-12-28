@@ -218,3 +218,16 @@ def test_signer_removes_or_names_the_owner(tmp_path):
     kept = {o.name: o for o in orp.check_signers(found, programs, describe)}
     assert set(kept) == {"XSense", "Faux"}                               # un nom sans signature ne protège pas
     assert "éditeur : Société Inconnue" in kept["XSense"].reason
+
+
+def test_firefox_leftovers_are_offered_with_care(tmp_path):
+    """Cas réel (1.5.2) : profil Firefox vu par Nettoyage et Extensions, absent du Désinstalleur et des restes."""
+    make(tmp_path, "Mozilla", {"logins.json": b"{}"}, age_days=400)
+    bases = [(tmp_path, "AppData\\Roaming")]
+    service = Program("Mozilla Maintenance Service", "Mozilla", key="m")         # reste souvent après Firefox
+    (o,) = orp.find_folders(orp.Context([service], [], ["Mozilla Firefox"], firefox=False), bases)
+    assert o.confidence == "moyenne" and "mots de passe" in o.reason
+    for ctx in (orp.Context([], [], []),
+                orp.Context([Program("Mozilla Firefox (x64 fr)", "Mozilla", key="f")], [], [], firefox=False),
+                orp.Context([Program("Mozilla Thunderbird", "Mozilla", key="t")], [], [], firefox=False)):
+        assert orp.find_folders(ctx, bases) == []

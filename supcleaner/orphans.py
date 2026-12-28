@@ -106,6 +106,7 @@ class Context:
     cleaner_hits: list[str]   # logiciels repérés par la page Nettoyage
     now: float = 0.0
     services: frozenset[str] = frozenset()     # noms des services de Windows et des pilotes
+    firefox: bool = True      # Firefox est installé, ou on ne sait pas
 
 
 # ---------------------------------------------------------------------------- outils
@@ -249,7 +250,12 @@ def find_folders(ctx: Context, bases: list[tuple[Path, str]] | None = None) -> l
                     continue
             except OSError:
                 continue
-            if never(e.name) or claimed(e.name, keys) or in_use_elsewhere(e.name, words, ctx.services):
+            # Dossier partagé par les logiciels de Mozilla : proposé seulement quand il n'en reste aucun
+            mozilla = e.name.casefold() == "mozilla"
+            if mozilla:
+                if ctx.firefox or words & {"firefox", "thunderbird", "seamonkey"}:
+                    continue
+            elif never(e.name) or claimed(e.name, keys) or in_use_elsewhere(e.name, words, ctx.services):
                 continue
             if any(_related(e.path, o) for o in ctx.owned):
                 continue
@@ -260,6 +266,10 @@ def find_folders(ctx: Context, bases: list[tuple[Path, str]] | None = None) -> l
             c = compact(e.name)
             hit = next((h for k, h in hits.items() if k in c or c in k), "")
             o.confidence, o.reason = confidence(o, hit, now)
+            if mozilla:                  # jamais « élevée » : des données personnelles, qu'on peut vouloir garder
+                o.confidence = "faible" if o.confidence == "faible" else "moyenne"
+                o.reason += ("; Firefox n'est plus installé, mais ses favoris et mots de passe sont peut-être encore ici : "
+                             "le réinstaller permettrait de les retrouver")
             out.append(o)
     return out
 
@@ -357,7 +367,10 @@ def scan() -> list[Orphan]:
         programs += uninstaller.list_store_apps()
     except Exception as e:
         log.warning("Restes : applications du Store illisibles (%s)", e)
-    ctx = Context(programs, owned_paths(programs), cleaner_hits(programs), services=service_names())
+    from supcleaner.cleaning import browsers
+    firefox = next(b for b in browsers.BROWSERS if b.key == "firefox")
+    ctx = Context(programs, owned_paths(programs), cleaner_hits(programs), services=service_names(),
+                  firefox=browsers.installed(firefox))
     found = find_folders(ctx)
     try:
         found = check_signers(found, programs)

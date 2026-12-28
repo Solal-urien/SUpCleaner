@@ -5,12 +5,13 @@ import ctypes
 # Sécurité (B404) : ipconfig appelé par chemin complet
 import subprocess  # nosec B404
 import sys
+import time
 
 from pathlib import Path
 
 from supcleaner.cleaning.base import Context, Rule
 from supcleaner.core import fs, ps, sysbin
-from supcleaner.core.models import CleanReport, ScanEntry
+from supcleaner.core.models import CleanReport, ScanEntry, human_size
 from supcleaner.core.paths import expand
 
 IS_WIN = sys.platform == "win32"
@@ -92,6 +93,7 @@ class DeliveryOptimizationRule(Rule):
     group = "Système"
     admin = True
     folder = r"%WINDIR%\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"
+    wait_s = 30
 
     def available(self) -> bool:
         return IS_WIN
@@ -117,11 +119,24 @@ class DeliveryOptimizationRule(Rule):
         except (ps.PowerShellError, OSError) as e:
             report.errors.append(f"Optimisation de distribution : {e}")
             return
-        remaining = sum(s for _, s in fs.iter_files(Path(expand(self.folder))))
+        left = self._left()
+        few = entry.bytes // 10                          # Windows garde toujours quelques petits fichiers
+        for _ in range(self.wait_s):                     # le service finit de supprimer après la fin de la commande
+            if sum(left) <= few:
+                break
+            time.sleep(1)
+            left = self._left()
+        remaining = sum(left)
         freed = max(0, entry.bytes - remaining)
         report.bytes_freed += freed
-        report.files_deleted += len(entry.files)
+        report.files_deleted += max(0, len(entry.files) - len(left))
         report.per_rule[self.label] = freed
+        if remaining > few:
+            report.notes.append(f"{self.name} : {human_size(remaining)} encore présents. Windows finit souvent la "
+                                "suppression un peu plus tard : refaites une analyse dans quelques minutes.")
+
+    def _left(self) -> list[int]:
+        return [size for _, size in fs.iter_files(Path(expand(self.folder)))]
 
 
 def special_rules() -> list[Rule]:

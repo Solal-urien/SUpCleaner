@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QGroupBox, QHBoxLayout
 
 from supcleaner.cleaning import engine
 from supcleaner.cleaning.base import Context, Rule
+from supcleaner.cleaning.browsers import BrowserRule, installed
 from supcleaner.core.config import Settings
 from supcleaner.core.history import History
 from supcleaner.core import report as report_mod
@@ -121,6 +122,10 @@ class CleanerPage(QWidget):
                 g = groups[(r.section, r.group)] = QTreeWidgetItem(sec, [r.group])
                 g.setFlags(g.flags() | Qt.ItemIsAutoTristate | Qt.ItemIsUserCheckable)
                 g.setExpanded(r.section in ("Windows", "Navigateurs"))
+                if isinstance(r, BrowserRule) and not installed(r.browser):
+                    g.setText(0, f"{r.group} (désinstallé, données restantes)")
+                    g.setToolTip(0, "Ce navigateur n'est plus sur le PC, mais ses favoris, mots de passe et réglages y sont "
+                                    "encore. Le réinstaller permettrait de les retrouver.")
             it = QTreeWidgetItem(g, [r.name])
             it.setData(0, ROLE_RULE, r.id)
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
@@ -359,12 +364,13 @@ class CleanerPage(QWidget):
             f"{human_size(rep.bytes_freed)} libérés : {rep.files_deleted} fichiers, "
             f"{rep.items_deleted} autres éléments, en {rep.duration_s:.1f} s.")
         self.status.setText(f"{len(rep.errors)} fichier(s) ignoré(s) (verrouillés ou protégés)."
-                            if rep.errors else "Terminé sans erreur.")
+                            if rep.errors else "Terminé." if rep.notes else "Terminé sans erreur.")
         if rep.errors:
             self.status.setToolTip("\n".join(rep.errors[:40]))
         self.entries.clear()
         self._update_clean_button()
-        self.status.setText(self.status.text() + " Relancez une analyse avant un nouveau nettoyage.")
+        self.status.setText(self.status.text() + "".join(f" ⚠ {n}" for n in rep.notes)
+                            + " Relancez une analyse avant un nouveau nettoyage.")
         for it in self._rule_items():
             if not it.text(3).startswith("⚠") and not it.isDisabled():
                 it.setText(3, "")

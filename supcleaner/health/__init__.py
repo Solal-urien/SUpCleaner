@@ -277,11 +277,23 @@ def security_checks(d: dict, is_admin: bool) -> list[Check]:
     if hv is None:
         out.append(Check(S, "Intégrité de la mémoire", "unknown", "non lue", about=about_hv, basis=MICROSOFT))
     else:
-        hvci = 2 in [x for x in _list(hv.get("Running")) if isinstance(x, int)]
-        out.append(Check(S, "Intégrité de la mémoire", "ok" if hvci else "warn", "activée" if hvci else "désactivée",
-                         "" if hvci else "Sécurité Windows > Sécurité de l'appareil > Isolation du noyau. Si "
-                         "l'activation est refusée, Windows indique le pilote incompatible.",
-                         about_hv, MICROSOFT, "" if hvci else "devicesecurity"))
+        hw = _dict(d.get("Hw"))
+        if 2 in [x for x in _list(hv.get("Running")) if isinstance(x, int)]:
+            level, state, advice, fix = "ok", "activée", "", ""
+        # Quand un hyperviseur tourne, Windows répond « non » pour le BIOS alors que la virtualisation fonctionne
+        elif hw.get("Virt") is False and hw.get("Hypervisor") is False:
+            level, state, fix = "warn", "désactivée, virtualisation coupée dans le BIOS", "firmware"
+            advice = ("Windows peut alors masquer le réglage « Isolation du noyau ». Dans le BIOS/UEFI (programme qui "
+                      "démarre avant Windows), activez « Virtualization Technology », « VT-x » ou « SVM Mode », "
+                      "souvent dans le menu Security, Advanced ou System Configuration. Ensuite : Sécurité Windows > "
+                      "Sécurité de l'appareil > Isolation du noyau. Si l'option manque dans le BIOS, ce PC ne la "
+                      "propose pas.")
+        else:
+            level, state, fix = "warn", "désactivée", "devicesecurity"
+            advice = ("Sécurité Windows > Sécurité de l'appareil > Isolation du noyau. Si l'activation est refusée, "
+                      "Windows indique le pilote incompatible. Si cette section n'apparaît pas, ce PC ne remplit pas "
+                      "toutes les conditions matérielles.")
+        out.append(Check(S, "Intégrité de la mémoire", level, state, advice, about_hv, MICROSOFT, fix))
 
     out.append(encryption_check(d.get("Crypt") if isinstance(d.get("Crypt"), dict) else None, is_admin))
     return out

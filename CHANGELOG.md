@@ -3,6 +3,15 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.5.3
+
+- Bilan, intégrité de la mémoire : signale quand la virtualisation est coupée dans le BIOS (Windows peut alors masquer
+  le réglage), explique où l'activer et propose de redémarrer dans le BIOS
+- Navigateurs désinstallés dont les données sont encore là : signalés dans Nettoyage et Extensions. Le dossier laissé par
+  Firefox est proposé dans « Restes de logiciels », avec un avertissement sur les favoris et les mots de passe
+- Nettoyage, cache de l'optimisation de distribution : attend la fin de la suppression avant de compter (7 Go supprimés
+  juste après la mesure n'étaient pas annoncés), et signale ce qui reste
+
 ## 1.5.2
 
 - Bilan, Windows 10 : dit si le PC peut passer à Windows 11, et sinon pourquoi. La note n'est plus plafonnée à 69 quand
