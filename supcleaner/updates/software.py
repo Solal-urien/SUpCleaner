@@ -163,10 +163,22 @@ def _hr(code: int) -> int:
 # Codes de sortie de winget les plus courants (documentation de winget, APPINSTALLER_CLI_ERROR_*)
 EXIT = {0: "mis à jour", _hr(0x8A15002B): "winget n'a trouvé aucune mise à jour applicable",
         _hr(0x8A150050): "version installée inconnue : non mis à jour", _hr(0x8A150014): "paquet introuvable",
+        _hr(0x8A150006): "l'installateur du logiciel a échoué ou a été annulé",
         _hr(0x8A150101): "le logiciel est ouvert : fermez-le puis réessayez",
         _hr(0x8A150102): "une autre installation est en cours",
         _hr(0x8A150109): "redémarrage nécessaire pour terminer",
         1641: "terminé, redémarrage lancé", 3010: "terminé, redémarrage nécessaire", -1: "annulé"}
+
+
+def outcome(u: Upgrade, code: int, text: str) -> str:
+    """Résultat en clair. text : ce que winget a affiché, où figurent la version choisie et le code de l'installateur."""
+    if re.search(r":\s*1602\s*$", text, re.M):       # code de Windows Installer : arrêté par l'utilisateur
+        return "installation annulée"
+    m = re.search(rf"\[{re.escape(u.id)}\] Version (.+?)\s*$", text, re.M)
+    if code == 0 and m and m[1] != u.available:
+        return (f"mis à jour en {m[1]} seulement : la {u.available} n'est pas encore proposée pour la langue ou le type "
+                "de ce logiciel")
+    return explain(code)
 
 
 def explain(code: int) -> str:

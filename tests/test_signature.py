@@ -90,5 +90,6 @@ def test_nothing_is_built_without_a_key_or_with_unsaved_changes(tmp_path, monkey
     monkeypatch.setattr(release, "uncommitted", lambda: " M supcleaner/x.py")
     assert release.main([]) == 1 and "commit" in capsys.readouterr().out
     monkeypatch.setattr(release, "uncommitted", lambda: "")
+    monkeypatch.setattr(release, "check_tag", lambda _version: None)
     monkeypatch.setattr(release, "load_key", lambda: (_ for _ in ()).throw(ValueError("aucune clé privée")))
     assert release.main([]) == 1 and "aucune clé privée" in capsys.readouterr().out

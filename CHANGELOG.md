@@ -3,6 +3,15 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.5.2
+
+- Bilan, Windows 10 : dit si le PC peut passer à Windows 11, et sinon pourquoi. La note n'est plus plafonnée à 69 quand
+  la mise à niveau est impossible ; le programme ESU n'est plus présenté comme payant (gratuit pour les particuliers)
+- Bilan : quand la note est plafonnée, la raison est écrite sous le verdict
+- Mises à jour : le journal signale une installation annulée, et une version installée plus ancienne que celle annoncée
+  (WinRAR en français)
+- Développement : `release.py` dépose lui-même les trois fichiers sur GitHub, en brouillon, si `gh` est installé
+
 ## 1.5.1
 
 - Tableaux : chaque colonne suit la largeur de son contenu, sur toutes les pages. Les colonnes courtes (« Type »,

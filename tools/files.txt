@@ -65,6 +65,7 @@ supcleaner/gui/welcome.py
 supcleaner/gui/workers.py
 supcleaner/health/__init__.py
 supcleaner/health/repair.py
+supcleaner/health/win11.py
 supcleaner/orphans.py
 supcleaner/pathdiff.py
 supcleaner/perf/__init__.py
@@ -100,6 +101,7 @@ tests/test_data_migration.py
 tests/test_diagnostic.py
 tests/test_disk_analysis.py
 tests/test_disks.py
+tests/test_draft.py
 tests/test_drivers.py
 tests/test_duplicates.py
 tests/test_duplicates_guards.py
@@ -145,6 +147,7 @@ tests/test_uninstaller_guards.py
 tests/test_uninstaller_leftovers.py
 tests/test_updater.py
 tests/test_welcome.py
+tests/test_win11.py
 tests/test_winapp2.py
 tests/test_winapp2_guards.py
 tests/test_window_layout.py
@@ -158,6 +161,7 @@ tools/cosmic-ray-duplicates.toml
 tools/cosmic-ray-updater.toml
 tools/cosmic-ray.toml
 tools/cover.py
+tools/draft.py
 tools/files.txt
 tools/frcheck.py
 tools/mutation.py

@@ -122,3 +122,16 @@ def test_unknown_version_needs_an_explicit_choice(monkeypatch, tmp_path):
     assert "--include-unknown" not in sw.upgrade_args("Zoom.Zoom")
     page.deleteLater()
     app.processEvents()
+
+
+def test_outcome_tells_what_was_really_installed():
+    """Cas réels : WinRAR 7.30 annoncé alors que la version française s'arrête à la 7.23 ; Foxit interrompu."""
+    rar = sw.Upgrade("WinRAR 7.01 (64-bit)", "RARLab.WinRAR", "7.01.0", "7.30.0", "winget")
+    text = "Trouvé WinRAR [RARLab.WinRAR] Version {}\r\nInstallé correctement\r\n"
+    assert sw.outcome(rar, 0, text.format("7.23.0")).startswith("mis à jour en 7.23.0 seulement")
+    assert sw.outcome(rar, 0, text.format("7.30.0")) == "mis à jour" == sw.outcome(rar, 0, "")
+    zoom = sw.Upgrade("Zoom Workplace", "Zoom.Zoom.EXE", "7.2.5 (51704)", "7.3.0 (55624)", "winget")
+    assert sw.outcome(zoom, 0, "Trouvé Zoom (EXE) [Zoom.Zoom.EXE] Version 7.3.0 (55624)\n") == "mis à jour"
+    stopped = "Échec du programme d'installation avec le code de sortie : 1602\r\n"
+    assert sw.outcome(rar, -1978335226, stopped) == "installation annulée"
+    assert "échoué" in sw.explain(-1978335226)

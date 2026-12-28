@@ -62,12 +62,21 @@ envoyer sur GitHub.
 À chaque version (numéro dans `supcleaner/__init__.py`), une fois GitHub Actions au vert :
 
 ```powershell
-git tag v1.5.1; git push origin v1.5.1; .venv\Scripts\python.exe tools\release.py
+git tag v1.5.2; git push origin v1.5.2; .venv\Scripts\python.exe tools\release.py
 ```
 
-L'étiquette Git (`tag`) donne un nom fixe à cette version du code. `release.py` crée l'exécutable, signe le zip et
-affiche l'adresse où déposer les trois fichiers : `.zip`, `.zip.sig` (signature) et `.zip.sha256` (empreinte, encore
-lue par les versions 1.4.0 et antérieures). Relire, puis « Publish release ».
+L'étiquette Git (`tag`) donne un nom fixe à cette version du code. `release.py` crée l'exécutable et signe le zip, puis
+dépose un brouillon de release sur GitHub avec trois fichiers : `.zip`, `.zip.sig` (signature) et `.zip.sha256`
+(empreinte, encore lue par les versions 1.4.0 et antérieures). Les notes viennent de `CHANGELOG.md`. Un brouillon n'est
+visible que par l'auteur : le relire, cliquer sur le crayon (modifier), puis « Publish release ».
+
+Le dépôt passe par `gh`, l'outil en ligne de commande de GitHub, à installer et à connecter une fois. Sans lui,
+`release.py` affiche l'adresse où déposer les fichiers à la main.
+
+```powershell
+winget install --id GitHub.cli --exact
+gh auth login
+```
 
 ## Où sont les données
 

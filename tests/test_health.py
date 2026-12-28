@@ -114,7 +114,7 @@ def test_encryption_states(crypt, level, fix):
     ("25H2", "26200", date(2027, 8, 1), "warn"),        # moins de 90 jours avant la fin
     ("24H2", "26100", date(2026, 12, 13), "bad"),       # fin le 13/10/2026
     ("26H2", "26300", date(2026, 12, 13), "ok"),        # plus récente que la table
-    ("22H2", "19045", date(2026, 12, 13), "bad"),       # Windows 10
+    ("22H2", "19045", date(2026, 12, 13), "warn"),      # Windows 10, compatibilité inconnue : voir test_win11.py
 ])
 def test_windows_version_support(disp, build, today, level):
     c = health.version_check({"Display": disp, "Build": build, "Ubr": 1, "Edition": "Professional"}, today)

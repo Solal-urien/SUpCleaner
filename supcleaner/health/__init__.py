@@ -20,6 +20,7 @@ from datetime import date, datetime, timezone
 from typing import Callable
 
 from supcleaner.core.models import human_size
+from supcleaner.health import win11
 from supcleaner.system.faststart import FastStart
 from supcleaner.system.hardware import REBOOT_WHY, _list
 from supcleaner.system.pitr import Pitr
@@ -108,8 +109,7 @@ $o.Os=T { $c=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersio
   [pscustomobject]@{Display="$($c.DisplayVersion)"; Build="$($c.CurrentBuild)"; Ubr=$c.UBR; Edition="$($c.EditionID)"} }
 $o.Sense=T { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy' -ErrorAction Stop).'01' }
 $o.Image=T { "$((Repair-WindowsImage -Online -CheckHealth -ErrorAction Stop).ImageHealthState)" }
-[pscustomobject]$o
-"""
+""" + win11.SCRIPT + "[pscustomobject]$o\n"
 
 
 def _dict(v) -> dict:
@@ -254,8 +254,11 @@ def security_checks(d: dict, is_admin: bool) -> list[Check]:
         out.append(Check(S, "Puce de sécurité (TPM)", "unknown", "non lue", "" if is_admin else need, about_tpm,
                          MICROSOFT))
     elif not tpm.get("Present"):
-        out.append(Check(S, "Puce de sécurité (TPM)", "bad", "absente ou désactivée",
-                         "Activez-la dans le BIOS/UEFI (souvent « Intel PTT » ou « AMD fTPM »).", about_tpm,
+        # Processeur trop ancien : la puce manque sans doute vraiment, et rien ne peut y remédier
+        old = win11.accepted_cpu(_dict(d.get("Hw"))) is False
+        out.append(Check(S, "Puce de sécurité (TPM)", "warn" if old else "bad", "absente ou désactivée",
+                         "Activez-la dans le BIOS/UEFI (souvent « Intel PTT » ou « AMD fTPM »)"
+                         + (", si elle y figure : ce PC n'en a peut-être pas." if old else "."), about_tpm,
                          MICROSOFT, "devicesecurity"))
     else:
         spec = str(tpm.get("Spec") or "").split(",")[0].strip()
@@ -326,11 +329,42 @@ SUPPORT_HOME_PRO = {
     "24H2": date(2026, 10, 13), "25H2": date(2027, 10, 12), "26H1": date(2028, 3, 14),
 }
 WIN10_END = date(2025, 10, 14)
+# Programme ESU pour les particuliers, prolongé d'un an en juin 2026 (microsoft.com/windows/extended-security-updates)
+ESU_END = date(2027, 10, 12)
 HOME_PRO = ("Core", "CoreSingleLanguage", "CoreCountrySpecific", "CoreN", "Professional", "ProfessionalN",
             "ProfessionalEducation", "ProfessionalWorkstation")
 
 
-def version_check(os_info: dict | None, today: date) -> Check:
+def _windows10_check(label: str, today: date, upgrade: win11.Verdict) -> Check:
+    """« À corriger » (qui plafonne la note) seulement si ce PC peut passer à Windows 11."""
+    about = ("Windows 11 demande : un processeur de la liste de Microsoft (en général sorti depuis 2018), 4 Go de "
+             "mémoire vive, 64 Go de disque, une puce de sécurité TPM 2.0 et le démarrage sécurisé (UEFI). "
+             f"Le support normal de Windows 10 a pris fin le {WIN10_END:%d/%m/%Y}.")
+    esu = (f"Le programme ESU de Microsoft prolonge les correctifs de sécurité jusqu'au {ESU_END:%d/%m/%Y}. Il est "
+           "ouvert aux particuliers, gratuitement avec un compte Microsoft si les paramètres du PC sont synchronisés "
+           "(conditions variables selon la région) : Paramètres > Mise à jour et sécurité > "
+           "Windows Update, puis « S'inscrire ». Déjà inscrit : rien à faire." if today <= ESU_END else
+           f"Le programme ESU, qui prolongeait les correctifs de sécurité, a pris fin le {ESU_END:%d/%m/%Y} : évitez "
+           "d'utiliser ce PC pour la banque ou des données sensibles.")
+    if upgrade.possible:
+        level, state = "bad", "compatible avec Windows 11, mise à niveau à faire"
+        advice = "Ce PC peut passer à Windows 11 gratuitement, par Windows Update. En attendant, " + esu[0].lower() + esu[1:]
+    elif upgrade.in_bios:
+        level, state = "bad", "Windows 11 possible après un réglage du BIOS"
+        advice = (f"À régler d'abord : {upgrade.why}. Le reste du matériel convient. Voir les lignes « Puce de sécurité "
+                  "(TPM) » et « Démarrage sécurisé » de ce bilan. En attendant, " + esu[0].lower() + esu[1:])
+    elif upgrade.possible is False:
+        level, state = "warn", f"ce PC ne peut pas passer à Windows 11 ({upgrade.why})"
+        advice = "La mise à niveau étant impossible, ce point ne plafonne pas la note. " + esu
+    else:
+        level, state = "warn", "compatibilité avec Windows 11 non vérifiée"
+        advice = ("Lancez SUpCleaner en administrateur, ou l'application « Contrôle d'intégrité du PC » de Microsoft, pour "
+                  "savoir si ce PC peut passer à Windows 11. " + esu)
+    return Check("Mises à jour", "Version de Windows", level, f"Windows 10 {label} : {state}", advice, about, MICROSOFT,
+                 "windowsupdate")
+
+
+def version_check(os_info: dict | None, today: date, upgrade: win11.Verdict | None = None) -> Check:
     U, name = "Mises à jour", "Version de Windows"
     about = ("Chaque version annuelle de Windows 11 (25H2 = 2025, second semestre) reçoit les correctifs de "
              "sécurité pendant 24 mois en Famille et Professionnel. Ensuite, plus aucun correctif.")
@@ -339,9 +373,7 @@ def version_check(os_info: dict | None, today: date) -> Check:
     disp, build, ed = str(os_info.get("Display") or ""), str(os_info.get("Build") or ""), str(os_info.get("Edition") or "")
     label = f"{disp or '?'} (build {build}.{os_info.get('Ubr') or 0})"
     if build.isdigit() and int(build) < 22000:
-        return Check(U, name, "bad", f"Windows 10 {label}",
-                     f"Le support de Windows 10 a pris fin le {WIN10_END:%d/%m/%Y} (hors programme payant ESU).",
-                     about, MICROSOFT, "windowsupdate")
+        return _windows10_check(label, today, upgrade or win11.Verdict(None))
     if ed and ed not in HOME_PRO:
         return Check(U, name, "info", f"{label}, édition {ed}", "Calendrier différent (Entreprise, Éducation).",
                      about, MICROSOFT)
@@ -362,9 +394,10 @@ def version_check(os_info: dict | None, today: date) -> Check:
     return Check(U, name, "ok", f"{label}, mises à jour jusqu'au {end:%d/%m/%Y}", about=about, basis=MICROSOFT)
 
 
-def update_checks(d: dict, now: datetime) -> list[Check]:
+def update_checks(d: dict, now: datetime, is_admin: bool = True) -> list[Check]:
     U = "Mises à jour"
-    out = [version_check(d.get("Os") if isinstance(d.get("Os"), dict) else None, now.date())]
+    out = [version_check(d.get("Os") if isinstance(d.get("Os"), dict) else None, now.date(),
+                         win11.verdict(d, is_admin))]
     wu = _dict(d.get("Wu"))
     last = _dt(wu.get("Install")) if wu.get("Install") else None
     about = ("Microsoft publie les correctifs de sécurité chaque mois (le deuxième mardi). Au-delà de 35 "
@@ -618,16 +651,28 @@ WEIGHT = {"ok": 1.0, "warn": 0.5, "bad": 0.0}
 BAD_CAP = 69
 
 
+def _average(checks: list[Check]) -> int | None:
+    rated = [WEIGHT[c.level] for c in checks if c.level in WEIGHT]
+    return round(100 * sum(rated) / len(rated)) if rated else None
+
+
+def cap_reason(checks: list[Check]) -> str:
+    """Dit pourquoi la note est plafonnée, ou « »."""
+    average, bad = _average(checks), [c.name for c in checks if c.level == "bad"]
+    if not bad or average is None or average <= BAD_CAP:
+        return ""
+    return f"Note plafonnée à {BAD_CAP} (au lieu de {average}) tant que ceci n'est pas corrigé : {', '.join(bad)}."
+
+
 def score(checks: list[Check]) -> int | None:
     """Note sur 100 : moyenne des vérifications notées (bon 1, à surveiller 0,5, à corriger 0).
 
     Un seul point « à corriger » plafonne la note à 69 : un antivirus éteint ou une image Windows
     abîmée ne doit pas se noyer dans 25 lignes vertes.
     """
-    rated = [WEIGHT[c.level] for c in checks if c.level in WEIGHT]
-    if not rated:
+    s = _average(checks)
+    if s is None:
         return None
-    s = round(100 * sum(rated) / len(rated))
     return min(s, BAD_CAP) if any(c.level == "bad" for c in checks) else s
 
 
@@ -726,7 +771,7 @@ def build(raw: dict, errors: dict, is_admin: bool, now: datetime) -> list[Check]
     w = raw.get("windows")
     if isinstance(w, dict):
         out += security_checks(w, is_admin)
-        out += update_checks(w, now)
+        out += update_checks(w, now, is_admin)
         out.append(image_check(w.get("Image") or None, is_admin))
         out.append(storage_sense_check(w.get("Sense")))
     else:

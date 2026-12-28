@@ -1,4 +1,4 @@
-"""Prépare une version à publier : crée l'exécutable, puis signe le zip avec la clé privée de l'auteur.
+"""Prépare une version à publier : crée l'exécutable, signe le zip avec la clé privée de l'auteur, dépose un brouillon.
 
     .venv\\Scripts\\python.exe tools\\release.py --new-key   # une seule fois : crée la clé
     .venv\\Scripts\\python.exe tools\\release.py             # à chaque version
@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 import build_exe  # noqa: E402
+import draft  # noqa: E402
 from supcleaner import __version__  # noqa: E402
 from supcleaner.core import signature  # noqa: E402
 from supcleaner.core.newversion import REPO  # noqa: E402
@@ -86,12 +87,27 @@ def uncommitted() -> str:
     return r.stdout.strip()
 
 
+def check_tag(version: str) -> None:
+    """L'étiquette doit désigner le code présent ici, sinon la release ne correspondrait pas à l'exécutable."""
+    def commit(name: str) -> str:
+        r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{name}^{{commit}}"],  # nosec B603 B607
+                           cwd=ROOT, capture_output=True, encoding="utf-8")
+        return r.stdout.strip()
+    tag = commit(f"refs/tags/v{version}")
+    if not tag:
+        raise ValueError(f"l'étiquette v{version} n'existe pas (git tag v{version}; git push origin v{version})")
+    if tag != commit("HEAD"):
+        raise ValueError(f"l'étiquette v{version} désigne un autre commit que le code de ce dossier")
+
+
 def main(argv: list[str]) -> int:
     if "--new-key" in argv:
         return new_key()
     try:
         if changed := uncommitted():
             raise ValueError(f"des fichiers ne sont pas encore dans un commit :\n{changed}")
+        check_tag(__version__)
+        text = draft.notes((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), __version__)
         key = load_key()                             # avant la création, qui dure quelques minutes
         if code := build_exe.main():
             return code
@@ -100,8 +116,16 @@ def main(argv: list[str]) -> int:
     except (ValueError, FileNotFoundError) as e:
         print(f"ÉCHEC : {e}")
         return 1
-    print(f"\nSigné et vérifié. À déposer ensemble, depuis {archive.parent} :")
-    for f in (archive, Path(f"{archive}.sha256"), sig):
+    files = [archive, Path(f"{archive}.sha256"), sig]
+    print("\nSigné et vérifié. Dépôt du brouillon sur GitHub…")
+    try:
+        url = draft.create(REPO, __version__, files, text)
+        print(f"OK : brouillon créé avec les {len(files)} fichiers. À relire, puis crayon (modifier) et « Publish release » :"
+              f"\n{url}")
+        return 0
+    except (ValueError, OSError) as e:
+        print(f"Brouillon non créé : {e}.\nLa version est prête. À déposer à la main, depuis {archive.parent} :")
+    for f in files:
         print(f"  {f.name}")
     print(f"Page : https://github.com/{REPO}/releases/new?tag=v{__version__}&title=v{__version__}")
     return 0

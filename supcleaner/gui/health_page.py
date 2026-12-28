@@ -65,7 +65,7 @@ class HealthPage(QWidget):
         col = QVBoxLayout()
         self.verdict = QLabel("Cliquez sur « Analyser » pour obtenir une note sur 100.")
         self.verdict.setStyleSheet("font-size: 17px; font-weight: 600;")   # le thème fixe la taille par feuille de style
-        self.counts = QLabel(""); self.counts.setObjectName("muted")
+        self.counts = QLabel(""); self.counts.setObjectName("muted"); self.counts.setWordWrap(True)
         col.addWidget(self.verdict); col.addWidget(self.counts)
         top.addLayout(col, 1)
         self.btn_run = QPushButton("Analyser"); self.btn_run.setObjectName("primary")
@@ -146,7 +146,8 @@ class HealthPage(QWidget):
         color = MUTED if s is None else GOOD if s >= 90 else WARN if s >= 70 else BAD
         self._score_style(color.name())
         self.verdict.setText(health.verdict(s, checks))
-        self.counts.setText(summarize(checks) + " ; les informations (ℹ) ne comptent pas dans la note.")
+        self.counts.setText(summarize(checks) + " ; les informations (ℹ) ne comptent pas dans la note."
+                            + (f"\n{why}" if (why := health.cap_reason(checks)) else ""))
         self.status.setText(f"Bilan du {datetime.now():%d/%m/%Y à %H:%M}."
                             + ("" if self.is_admin else " Bilan partiel : relancez en administrateur (bouton en bas "
                                "de la fenêtre) pour lire les points « non lus »."))

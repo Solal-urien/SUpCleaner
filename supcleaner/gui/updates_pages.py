@@ -157,9 +157,14 @@ class SoftwarePage(LazyPage):
                 if self.cancel.is_set():
                     break
                 progress(f"=== {u.name} ({u.version} → {u.available})")
-                code = sw.upgrade(u.id, lambda t: progress(t), self.cancel, sw.architecture(u.name), u.unknown)
+                said: list[str] = []
+
+                def heard(t: str, said: list[str] = said) -> None:
+                    said.append(t)
+                    progress(t)
+                code = sw.upgrade(u.id, heard, self.cancel, sw.architecture(u.name), u.unknown)
                 results.append((u, code))
-                progress(f"→ {sw.explain(code)}")
+                progress(f"→ {sw.outcome(u, code, ''.join(said))}")
             return results
 
         def done(results) -> None:
