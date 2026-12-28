@@ -1,4 +1,6 @@
 """Outils partagés par les tests."""
+import base64
+import hashlib
 import os
 import subprocess
 import sys
@@ -6,6 +8,11 @@ import tempfile
 import urllib.request
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from supcleaner.core import signature
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")      # aucune fenêtre ne s'affiche pendant les tests
 
 
 def make_dir_link(target, link) -> None:
@@ -86,6 +93,20 @@ def isolated_pc(monkeypatch, tmp_path_factory):
         monkeypatch.setattr(registry.Registry, name, refuse)       # FakeRegistry a ses propres versions
 
 
+# Clé tirée au hasard à chaque lancement des tests : elle joue le rôle de celle de l'auteur
+SIGNING_KEY = Ed25519PrivateKey.generate()
+
+
+def public_raw(key) -> bytes:
+    return key.public_key().public_bytes_raw()
+
+
+def signed(data: bytes, version: str = "1.2.3", key=SIGNING_KEY) -> str:
+    """Contenu du fichier .sig qui accompagne un zip."""
+    digest = hashlib.sha256(data).hexdigest()
+    return base64.b64encode(key.sign(signature.message(version, digest))).decode("ascii") + "\n"
+
+
 @pytest.fixture
 def installed(tmp_path, monkeypatch):
     """Application « installée », lancée depuis son exécutable."""
@@ -97,6 +118,7 @@ def installed(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(folder / "SUpCleaner.exe"))
     monkeypatch.setattr(up, "_self_test", lambda exe: None)
+    monkeypatch.setattr(up.signature, "public_keys", lambda: [public_raw(SIGNING_KEY)])
     return up.app_folder()
 
 

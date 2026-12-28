@@ -27,3 +27,7 @@ mutation-report.md
 # Couverture des tests
 .coverage
 coverage-html/
+
+# Clé privée de signature : ne doit jamais se trouver dans le projet, encore moins sur GitHub
+*.pem
+*.key

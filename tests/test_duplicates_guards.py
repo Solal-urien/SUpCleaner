@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from conftest import make_dir_link
-
 from supcleaner import duplicates as dup
 
 
@@ -136,3 +135,23 @@ def test_wasted_space_counts_all_but_one_copy():
     assert g.wasted == 2000
     g.files.pop()
     assert g.wasted == 1000
+
+
+def test_last_copy_is_kept_when_the_other_one_vanished(tmp_path):
+    a, b = tmp_path / "a.bin", tmp_path / "b.bin"
+    a.write_bytes(b"x" * 2000); b.write_bytes(b"x" * 2000)
+    groups, _ = dup.find([str(tmp_path)])
+    b.unlink()                                      # la copie à garder a disparu depuis l'analyse
+    n, _, errors = dup.delete(groups, {str(a)})
+    assert n == 0 and a.exists() and errors
+
+
+def test_last_folder_copy_is_kept_when_the_other_one_vanished(tmp_path):
+    import shutil
+    for d in ("a", "b"):
+        (tmp_path / d).mkdir()
+        (tmp_path / d / "f.bin").write_bytes(b"x" * 2000)
+    groups, _ = dup.find_folders([str(tmp_path)])
+    shutil.rmtree(tmp_path / "b")
+    n, _, errors = dup.delete_folders(groups, {str(tmp_path / "a")})
+    assert n == 0 and (tmp_path / "a").is_dir() and errors

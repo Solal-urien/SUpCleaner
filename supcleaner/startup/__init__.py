@@ -7,6 +7,7 @@ Les suppressions sont sauvegardées et peuvent être annulées (« Restaurer »)
 from __future__ import annotations
 
 import json
+import ntpath
 import os
 import shutil
 import struct
@@ -16,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from supcleaner.core import fs, ps, registry
-from supcleaner.core.paths import data_dir, expand
+from supcleaner.core.paths import data_dir, expand, expand_vars
 from supcleaner.core.sysbin import PS_SC
 from supcleaner.core.winfiles import describe, exe_from_command
 
@@ -59,6 +60,23 @@ class StartupItem:
     def __post_init__(self):
         if not self.display:
             self.display = self.name
+
+    @property
+    def missing(self) -> bool:
+        """L'élément lance un programme qui n'est plus sur le disque : il ne sert plus à rien.
+
+        Vrai seulement si Windows répond « introuvable » : un accès refusé ne prouve rien.
+        """
+        exe = expand_vars(self.exe)
+        if self.signed or not ntpath.isabs(exe):
+            return False
+        try:
+            os.lstat(exe)
+        except (FileNotFoundError, NotADirectoryError):
+            return True
+        except OSError:
+            pass
+        return False
 
     @property
     def uid(self) -> str:

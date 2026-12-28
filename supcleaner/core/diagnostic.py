@@ -252,7 +252,7 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
             + f"), dont {sum(p.msi for p in progs)} MSI, {sum(bool(p.location) for p in progs)} avec emplacement déclaré")
         try:
             apps = un.list_store_apps()
-            add(f"- Applications du Store : {len(apps)}")
+            add(f"- Applications du Store : {len(apps)}, dont {sum(a.sideloaded for a in apps)} installées hors du Store")
         except Exception as e:
             add(f"- ❌ Applications du Store : {logmod.sanitize(str(e))}")
     except Exception as e:

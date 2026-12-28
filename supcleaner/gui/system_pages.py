@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QP
 from supcleaner.core.models import human_size
 from supcleaner.core.sysbin import DFRGUI, RSTRUI
 from supcleaner.gui import workers
-from supcleaner.gui.common import cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import fit_columns, cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, fill_row, make_table, page_header, selected_data
 from supcleaner.system import disks, hardware, restore, wipe
 
 LEVEL = {"ok": GOOD, "warn": WARN, "bad": BAD}
@@ -86,7 +86,7 @@ class RestorePage(LazyPage):
             fill_row(t, r, [(str(p.seq), p.seq), (date, p.created.timestamp() if p.created else 0), desc, p.kind],
                      data=p.seq)
         t.setSortingEnabled(True); t.sortItems(0, Qt.DescendingOrder)
-        t.resizeColumnsToContents()
+        fit_columns(t)
         self.status.setText(f"{len(self.points)} point(s) de restauration." if self.points
                             else "Aucun point de restauration.")
 
@@ -216,7 +216,7 @@ class _VolumesPage(LazyPage):
     def _after_fill(self) -> None:
         """Tri par lettre et sélection du disque de Windows par défaut."""
         t = self.table
-        t.setSortingEnabled(True); t.sortItems(0, Qt.AscendingOrder); t.resizeColumnsToContents()
+        t.setSortingEnabled(True); t.sortItems(0, Qt.AscendingOrder); fit_columns(t)
         for r in range(t.rowCount()):
             it = t.item(r, 0)
             if it is not None and it.data(Qt.UserRole).system:

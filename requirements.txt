@@ -4,3 +4,5 @@
 PySide6~=6.12.0
 psutil>=5.9
 PyYAML>=6.0
+# Vérifie la signature Ed25519 des nouvelles versions (et signe, côté auteur, dans tools/release.py)
+cryptography>=46

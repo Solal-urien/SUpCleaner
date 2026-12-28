@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QMe
                                QVBoxLayout)
 
 from supcleaner import extensions as ex
-from supcleaner.gui.common import (LazyPage, BAD, GOOD, MUTED, WARN, fill_row, make_table, page_header,
+from supcleaner.gui.common import (fit_columns, LazyPage, BAD, GOOD, MUTED, WARN, fill_row, make_table, page_header,
                                 remember_selection, restore_selection, run_bg, selected_data)
 
 RISK = {"élevé": (2, BAD), "moyen": (1, WARN), "faible": (0, GOOD)}
@@ -72,7 +72,7 @@ class ExtensionsPage(LazyPage):
                      data=e, color=None if e.enabled else MUTED)
         t.setSortingEnabled(True)
         restore_selection(t, keep, key)
-        t.resizeColumnsToContents()
+        fit_columns(t)
 
     def _sel(self):
         s = selected_data(self.table)

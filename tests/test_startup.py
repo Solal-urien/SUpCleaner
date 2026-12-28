@@ -99,3 +99,17 @@ def test_task_and_service_actions(env):
     assert st.backups()[0]["mode"] == "Auto"  # ancien mode mémorisé
     with pytest.raises(ValueError):
         st.delete(by["Acme Service"])
+
+
+@pytest.mark.parametrize("error, missing", [(None, False), (FileNotFoundError, True), (PermissionError, False)])
+def test_startup_entry_of_a_vanished_program(monkeypatch, error, missing):
+    """Tâche OneDrive d'une ancienne installation : l'exécutable n'existe plus."""
+    def lstat(path):
+        if error:
+            raise error(path)
+    monkeypatch.setattr(st.os, "lstat", lstat)
+    item = st.StartupItem(st.KIND_TASK, "OneDrive", "", True, "", "", exe=r"C:\x\OneDriveLauncher.exe")
+    assert item.missing is missing
+    item.signed = "Valide"
+    assert not item.missing
+    assert not st.StartupItem(st.KIND_REG, "x", "", True, "", "", exe="rundll32.exe").missing

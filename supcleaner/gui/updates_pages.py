@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
 from supcleaner.core.models import human_size
 from supcleaner.core.sysbin import MMC, SYS32, launch
 from supcleaner.gui import workers
-from supcleaner.gui.common import (cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row,
+from supcleaner.gui.common import (fit_columns, cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row,
                                 make_table, page_header)
 from supcleaner.updates import drivers as dv
 from supcleaner.updates import software as sw
@@ -86,7 +86,7 @@ class SoftwarePage(LazyPage):
             fill_row(t, r, ["", u.name, u.id, (u.version, u.version, MUTED if u.version == "Unknown" else None),
                             (u.available, u.available, GOOD), u.source], data=u)
             check_cell(t, r, u)
-        t.setSortingEnabled(True); t.resizeColumnsToContents()
+        t.setSortingEnabled(True); fit_columns(t)
         n_ign = len(sw.load_ignored())
         after, self._after = self._after, ""
         self.status.setText((after + " " if after else "")
@@ -106,7 +106,7 @@ class SoftwarePage(LazyPage):
             fill_row(t, r, [u.title, u.kb, (u.severity, u.severity, sev_color),
                             (human_size(u.size) if u.size else "", u.size),
                             "Importante (Windows l'installera)" if u.recommended else "Facultative"], data=u)
-        t.setSortingEnabled(True); t.resizeColumnsToContents()
+        t.setSortingEnabled(True); fit_columns(t)
         self.tabs.setTabText(1, f"Windows Update ({len(ups)})")
 
     def _copy_log(self) -> None:
@@ -255,11 +255,11 @@ class DriversPage(LazyPage):
             fill_row(t, r, [d.device, d.category, d.version, d.provider,
                             (d.date.strftime("%d/%m/%Y") if d.date else "?", d.date or date.min),
                             (f"{age:.0f} an(s)" if age is not None else "", age or 0, WARN if (age or 0) > 5 else None)])
-        t.setSortingEnabled(True); t.resizeColumnsToContents()
+        t.setSortingEnabled(True); fit_columns(t)
         t = self.t_pb; t.setSortingEnabled(False); t.setRowCount(len(pbs))
         for r, p in enumerate(pbs):
             fill_row(t, r, [p.device, p.category, (f"{p.meaning} (code {p.code})", p.code, BAD)])
-        t.setSortingEnabled(True); t.resizeColumnsToContents()
+        t.setSortingEnabled(True); fit_columns(t)
         self.tabs.setTabText(1, f"Problèmes ({len(pbs)})")
         self._local_msg = (f"{len(inv)} pilote(s) installé(s) ; "
                            + (f"⚠ {len(pbs)} périphérique(s) en erreur." if pbs else "aucun périphérique en erreur ✅."))
@@ -273,7 +273,7 @@ class DriversPage(LazyPage):
                             (u.date.strftime("%d/%m/%Y") if u.date else "", u.date or date.min),
                             (human_size(u.size) if u.size else "", u.size)], data=u)
             check_cell(t, r, u, checked=False)
-        t.setSortingEnabled(True); t.resizeColumnsToContents()
+        t.setSortingEnabled(True); fit_columns(t)
         self.tabs.setTabText(0, f"Mises à jour proposées ({len(ups)})")
         self.status.setText(getattr(self, "_after", "") + " " + getattr(self, "_local_msg", "") + (
             f" Windows Update propose {len(ups)} pilote(s) : à installer seulement si vous avez un problème "

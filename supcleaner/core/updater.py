@@ -1,13 +1,14 @@
 """Mise à jour de l'exécutable en un clic (jamais sans clic).
 
 Windows interdit de remplacer un programme ouvert. L'échange se fait donc à trois :
-1. l'application ouverte télécharge le zip, contrôle son empreinte, le décompresse à côté d'elle
+1. l'application ouverte télécharge le zip, contrôle sa signature, le décompresse à côté d'elle
    dans « SUpCleaner.nouveau » et vérifie que cette nouvelle version démarre (autotest) ;
 2. elle lance la nouvelle version avec --install-update, puis se ferme ;
 3. la nouvelle version attend cette fermeture, renomme l'ancien dossier en « SUpCleaner.ancien », se
    copie à sa place et lance la copie. Au moindre échec, l'ancien dossier reprend sa place.
 
-L'empreinte vient du même site que le zip : elle détecte un fichier abîmé, pas un compte GitHub piraté.
+La signature (core/signature.py) est faite sur le PC de l'auteur avec une clé qui n'est pas sur GitHub : un compte
+GitHub piraté ne suffit donc pas à faire installer un faux zip. Voir SECURITY.md pour les limites.
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
+from supcleaner.core import signature
 from supcleaner.core.log import log
 from supcleaner.core.newversion import REPO, parse
 
@@ -64,6 +66,8 @@ def _remove(folder: Path) -> None:
 
 def refusal(folder: Path) -> str:
     """Raison de ne pas mettre à jour automatiquement, ou « »."""
+    if not signature.public_keys():
+        return "cette version ne contient pas la clé qui permet de vérifier la suivante"
     if not _only_ours(folder):
         return "le dossier de SUpCleaner contient d'autres fichiers, qui seraient déplacés avec lui"
     try:
@@ -94,10 +98,8 @@ def _download(version: str, dest: Path, progress: Callable[[str], None], cancel:
         raise ValueError("numéro de version invalide")
     v = version.removeprefix("v")
     url = f"https://github.com/{REPO}/releases/download/v{v}/SUpCleaner-{v}-windows.zip"
-    with _open(url + ".sha256") as r:
-        expected = r.read(200).decode("ascii", errors="replace").split()[:1]
-    if not expected or not re.fullmatch(r"[0-9a-fA-F]{64}", expected[0]):
-        raise ValueError("empreinte illisible")
+    with _open(url + ".sig") as r:
+        signed = r.read(200).decode("ascii", errors="replace")
     digest, size = hashlib.sha256(), 0
     with _open(url) as r, dest.open("wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
@@ -111,8 +113,7 @@ def _download(version: str, dest: Path, progress: Callable[[str], None], cancel:
             f.write(block)
             if total:
                 progress(f"Téléchargement : {min(100, size * 100 // total)} %")
-    if digest.hexdigest() != expected[0].lower():
-        raise ValueError("empreinte différente : le téléchargement est abîmé")
+    signature.verify(v, digest.hexdigest(), signed)       # avant toute ouverture du zip
 
 
 def _unpack(archive: Path, staging: Path) -> None:
@@ -136,7 +137,7 @@ def _self_test(exe: Path) -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         command, folder = [str(exe), "--self-test"], exe.parent
         env = _clean_env(folder) | {"LOCALAPPDATA": tmp}
-        # Sécurité (B603) : exécutable dont l'empreinte vient d'être contrôlée, chemin complet
+        # Sécurité (B603) : exécutable dont la signature vient d'être contrôlée, chemin complet
         code = subprocess.run(command, env=env, cwd=folder.parent, timeout=180).returncode  # nosec B603
     if code:
         raise ValueError(f"la nouvelle version ne démarre pas sur ce PC (code {code})")

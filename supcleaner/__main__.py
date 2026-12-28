@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication
 from supcleaner import APP_NAME
 from supcleaner.core.admin import is_admin, relaunch_as_admin, wants_admin
 from supcleaner.core import log as logmod
-from supcleaner.core import updater
+from supcleaner.core import signature, updater
 from supcleaner.core.config import Settings
 from supcleaner.core.shortcut import APP_ID, ICON
 from supcleaner.gui.main_window import MainWindow
@@ -50,6 +50,7 @@ def self_test() -> int:
     checks = {
         "boutons en français": french.install(app),
         "règles de nettoyage": len(rules) >= 2 and all(rules),
+        "vérification des signatures": signature.works(),
         "icône": not QIcon(str(ICON)).pixmap(32, 32).isNull(),
         "coche SVG": not QIcon(str(Path(theme.__file__).with_name("check.svg"))).pixmap(16, 16).isNull(),
         "fenêtre": MainWindow(False).stack.count() > 10,

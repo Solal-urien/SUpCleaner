@@ -1,10 +1,10 @@
 """Garde-fous du désinstalleur, ajoutés après le test de mutation (cosmic-ray)."""
+import os
 from pathlib import Path
 
 import pytest
 
-from supcleaner import startup as st
-from supcleaner import uninstaller as un
+from supcleaner import startup as st, uninstaller as un
 from supcleaner.core import registry
 
 
@@ -118,3 +118,56 @@ def test_list_programs_filters(env):
     assert progs["MSI bizarre"].uninstall == "keep.exe"
     assert progs["Vieux"].scope == "32 bits" and progs["Vieux"].install_date == ""
     assert un.Program(name="x", store=True).scope == "Store"
+
+
+@pytest.fixture
+def reg(monkeypatch):
+    fake = registry.FakeRegistry()
+    monkeypatch.setattr(registry, "REG", fake)
+    return fake
+
+
+def test_each_registry_backup_has_its_own_file(reg):
+    from supcleaner.core.paths import data_dir
+    for hive, view in (("HKCU", 64), ("HKLM", 64), ("HKLM", 32)):
+        reg.put(hive, r"Software\Appli", {"v": f"{hive}{view}"}, view)
+        un.remove_leftover(un.Leftover("Registre", rf"{hive}\Software\Appli", hive=hive, view=view))
+    saved = [p.read_text(encoding="utf-8") for p in (data_dir() / "backups" / "registry").glob("*.reg")]
+    assert len(saved) == 3 and len(set(saved)) == 3
+
+
+def test_personal_folders_and_drive_roots_are_never_leftovers(monkeypatch, tmp_path, reg):
+    home = tmp_path / "home"
+    (home / "Documents").mkdir(parents=True)
+    windir = tmp_path / "Windows"
+    (windir / "System32").mkdir(parents=True)
+    monkeypatch.setenv("USERPROFILE", str(home)); monkeypatch.setenv("WINDIR", str(windir))
+    for loc in (home / "Documents", tmp_path, windir / "System32", os.path.abspath(os.sep)):
+        p = un.Program("Appli Test", location=str(loc), hive="HKLM", key="k")
+        assert not [l for l in un.find_leftovers(p, []) if l.kind == "Dossier"], loc
+
+
+@pytest.fixture
+def ghost(monkeypatch, tmp_path):
+    fake = registry.FakeRegistry()
+    monkeypatch.setattr(registry, "REG", fake)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path)); monkeypatch.setenv("OUTILS", str(tmp_path))
+    fake.put("HKLM", un.UNINSTALL + r"\Fantome", {"DisplayName": "Fantome"})
+    return un.Program("Fantome", hive="HKLM", key="Fantome", uninstall=f'"{tmp_path / "absent.exe"}" /S')
+
+
+def test_missing_uninstaller_is_detected_and_its_entry_offered(ghost, tmp_path):
+    assert un.uninstaller_missing(ghost)
+    left = [l for l in un.find_leftovers(ghost, []) if l.kind == "Registre" and l.path.endswith("Fantome")]
+    assert left and not left[0].preselected
+    un.remove_leftover(left[0])
+    assert not un.still_installed(ghost)
+    assert list((tmp_path / "SUpCleaner" / "backups" / "registry").glob("*.reg"))
+
+
+def test_existing_or_windows_uninstallers_are_not_missing(ghost, tmp_path):
+    (tmp_path / "u.exe").write_bytes(b"x")
+    ghost.uninstall = f"%OUTILS%{os.sep}u.exe /S"                   # variable développée
+    assert not un.uninstaller_missing(ghost)
+    ghost.uninstall = "MsiExec.exe /X{0000}"                        # trouvé par Windows
+    assert not un.uninstaller_missing(ghost)

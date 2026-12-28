@@ -1,4 +1,4 @@
-"""Phase 7 : bilan de santé, réparation de Windows, lecture des sorties DISM/SFC."""
+"""Bilan de santé, réparation de Windows, lecture des sorties DISM/SFC."""
 import subprocess
 import sys
 import threading
@@ -11,7 +11,6 @@ from supcleaner.core import stream
 from supcleaner.health import repair
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
-
 HEALTHY = {
     "Av": [{"displayName": "Windows Defender", "productState": 397568}],
     "Fwp": None,
@@ -36,7 +35,6 @@ def by_name(checks, name):
     return next(c for c in checks if c.name == name)
 
 
-# --------------------------------------------------------------------------- sécurité
 def test_product_state_decoding():
     assert health.product_state(397568) == (True, True)       # 0x061100 : Defender actif, à jour
     assert health.product_state(393472) == (False, True)      # 0x060100 : Defender en retrait
@@ -111,7 +109,6 @@ def test_encryption_states(crypt, level, fix):
     assert (c.level, c.fix) == (level, fix)
 
 
-# --------------------------------------------------------------------------- mises à jour
 @pytest.mark.parametrize("disp, build, today, level", [
     ("25H2", "26200", date(2026, 12, 13), "ok"),
     ("25H2", "26200", date(2027, 8, 1), "warn"),        # moins de 90 jours avant la fin
@@ -159,7 +156,6 @@ def test_drivers_check():
     assert c.level == "warn" and "empreintes" in c.value and c.fix == "drivers"
 
 
-# --------------------------------------------------------------------------- Windows
 def test_image_states():
     assert health.image_check("Healthy", True).level == "ok"
     c = health.image_check("Repairable", True)
@@ -178,7 +174,6 @@ def test_restore_points():
     assert health.restore_check((True, "C"), [old, new], NOW).level == "ok"
 
 
-# --------------------------------------------------------------------------- stockage, perf, matériel
 G = 1024 ** 3
 
 
@@ -224,7 +219,6 @@ def test_hardware_rows_are_reused():
     assert names["Batterie : capacité restante"].level == "warn"     # 63 %
 
 
-# --------------------------------------------------------------------------- note et assemblage
 def test_score_and_verdict():
     mk = lambda lvl: health.Check("Sécurité", lvl, lvl, "")
     assert health.score([mk("ok"), mk("warn"), mk("info"), mk("unknown")]) == 75
@@ -287,7 +281,6 @@ def test_last_result_is_saved_without_values(monkeypatch, tmp_path):
     assert "12 Go" not in "\n".join(lines)
 
 
-# --------------------------------------------------------------------------- réparation DISM + SFC
 def test_percent_reading():
     assert repair.last_percent("[=====       10.0%    ]\r[=========== 45.3%    ]") == 45.3
     assert repair.last_percent("Vérification 37 % terminée.") == 37
@@ -347,7 +340,6 @@ def test_recovery_key_parsing():
     assert repair.parse_recovery_keys("12345-234567") == []
 
 
-# --------------------------------------------------------------------------- décodage des sorties
 def test_decoder_detects_utf16_and_keeps_split_characters():
     data = "Vérification 45 % terminée.".encode("utf-16-le")
     dec = stream.Decoder(stream.AUTO_UTF16)
@@ -374,7 +366,6 @@ def test_run_capture_still_works():
     assert isinstance(r, subprocess.CompletedProcess) and stream.decode(r.stdout, stream.OEM).strip() == "ok"
 
 
-# --------------------------------------------------------------------------- interface
 def test_log_filter_and_summary():
     from supcleaner.gui.health_page import log_lines, summarize
     text = "Outil Gestion et maintenance des images de déploiement\r\n[===   12.0%   ]\r[====  13.0% ]\r\n" \
@@ -414,3 +405,25 @@ def test_split_sfc_lines_are_rebuilt():
     out += log_lines("\n".join(buf.flush()))
     assert out == ["Beginning verification phase of system scan.",
                    "Windows Resource Protection did not find any integrity violations."]
+
+
+def test_legacy_boot_gets_an_advice():
+    from supcleaner import health
+    checks = health.security_checks({"SecureBoot": "unsupported"}, True)
+    assert "msinfo32" in next(c for c in checks if c.name == "Démarrage sécurisé").advice
+
+
+def test_sfc_failure_is_not_reported_as_success():
+    from supcleaner.health import repair
+    ok, _ = repair.sfc_summary("La protection des ressources Windows a trouvé des fichiers endommagés, "
+                               "mais n'a pas réussi à réparer certains d'entre eux.")
+    assert ok is False
+
+
+def test_optional_drivers_inform_without_changing_the_score():
+    class U:
+        title = "Pilote audio"
+    ok = health.Check("Sécurité", "x", "ok", "")
+    c = health.optional_drivers_check([U()])
+    assert c.level == "info" and "Pilote audio" in c.value and c.fix == "drivers"
+    assert health.score([ok, c]) == 100

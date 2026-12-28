@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, Q
 from supcleaner import storeapps, uninstaller as un
 from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
-from supcleaner.gui.common import (BAD, GOOD, MUTED, LazyPage, fill_row, wait_cursor, make_table, page_header, remember_selection, restore_selection,
+from supcleaner.gui.common import (fit_columns, BAD, GOOD, MUTED, LazyPage, fill_row, wait_cursor, make_table, page_header, remember_selection, restore_selection,
                                 run_bg, selected_data)
 
 ADVICE_COLOR = {"safe": GOOD, "choice": MUTED, "keep": BAD}
@@ -93,8 +93,7 @@ class UninstallPage(LazyPage):
                     cell.setToolTip(f"{tip.label} : {tip.about}")
             t.setSortingEnabled(True)
             restore_selection(t, keep, key)
-            t.resizeColumnsToContents()
-            t.setColumnWidth(0, min(t.columnWidth(0), 380))
+            fit_columns(t, {0: 380})
 
     def _sel(self) -> un.Program | None:
         t = self.t_prog if self.tabs.currentIndex() == 0 else self.t_apps
@@ -145,7 +144,8 @@ class UninstallPage(LazyPage):
         if p.store:
             tip = storeapps.advice(p.package)
             text = (f"Désinstaller « {p.name} » ?\n\nWindows la retire de votre compte, avec ses données. Elle se "
-                    "réinstalle en général depuis le Microsoft Store.")
+                    "réinstalle en général depuis " + ("le site de son éditeur." if p.sideloaded else
+                                                       "le Microsoft Store."))
             if tip.about:
                 text += f"\n\nAvis : {tip.label.lower()}. {tip.about}."
             if tip.level == "keep":

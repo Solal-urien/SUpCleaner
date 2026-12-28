@@ -50,6 +50,20 @@ def make_table(headers: list[str], stretch_col: int | None = None) -> QTableWidg
     return t
 
 
+def fit_columns(t: QTableWidget, limits: dict[int, int] | None = None) -> None:
+    """Colonnes à la largeur de leur contenu (limits : largeur maximale par colonne), la dernière jusqu'au bord droit.
+
+    Après un remplissage, Qt garde parfois la dernière colonne à sa largeur minimale et laisse un vide à droite.
+    Couper puis remettre l'étirement l'oblige à refaire le calcul.
+    """
+    t.resizeColumnsToContents()
+    for c, limit in (limits or {}).items():
+        t.setColumnWidth(c, min(t.columnWidth(c), limit))
+    h = t.horizontalHeader()
+    h.setStretchLastSection(False)
+    h.setStretchLastSection(True)
+
+
 def fill_row(t: QTableWidget, row: int, cells: list, data: Any = None,
              color: QColor | None = None) -> None:
     """cells : texte ou (texte, clé de tri) ou (texte, clé, couleur)."""

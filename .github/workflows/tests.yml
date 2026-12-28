@@ -1,5 +1,6 @@
 # À chaque envoi : toutes les vérifications sur un vrai Windows, puis création et autotest du .exe.
-# À chaque étiquette de version (v0.14.0) : le zip est aussi publié dans une « release » en brouillon.
+# Rien n'est publié d'ici, et ce fichier n'a que le droit de lire le dépôt : les versions sont créées et signées
+# sur le PC de l'auteur (tools/release.py). Un compte GitHub piraté ne peut donc pas produire une version valable.
 name: Tests
 on:
   push:
@@ -13,8 +14,6 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    permissions:
-      contents: write        # nécessaire pour déposer le zip dans une release
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -33,12 +32,3 @@ jobs:
       - run: python tools/build_exe.py
         env:
           PYTHONUTF8: "1"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: SUpCleaner-windows
-          path: dist/*.zip*
-      - if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 --draft --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}

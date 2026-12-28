@@ -17,7 +17,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import cancel_button, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import fit_columns, cancel_button, fill_row, make_table, page_header, selected_data
 from supcleaner.gui.treemap import TreemapWidget
 
 ROLE = Qt.UserRole
@@ -224,7 +224,7 @@ class DiskPage(QWidget):
             fill_row(t, r, [cat, (human_size(size), size),
                             (f"{100 * size / rep.total:.1f} %" if rep.total else "", size), (str(n), n)])
         t.setSortingEnabled(True)
-        t.resizeColumnsToContents()
+        fit_columns(t)
 
     def _fill_big(self) -> None:
         t = self.t_big
@@ -235,8 +235,7 @@ class DiskPage(QWidget):
             fill_row(t, r, [(human_size(b.size), b.size), os.path.basename(b.path), os.path.dirname(b.path),
                             (f"{date:%d/%m/%Y}", b.mtime)], data=b)
         t.setSortingEnabled(True)
-        t.resizeColumnsToContents()
-        t.setColumnWidth(2, min(t.columnWidth(2), 420))
+        fit_columns(t, {2: 420})
 
     def _open_big(self) -> None:
         for b in selected_data(self.t_big)[:1]:

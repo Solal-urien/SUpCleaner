@@ -1,0 +1,2 @@
+# Clés publiques acceptées pour les mises à jour (Ed25519). Elles ne sont pas secrètes.
+BHsbnLGN1Ke+cRF7CZ0uCJSkXbMsuLc4JSUbPbcb5DI=

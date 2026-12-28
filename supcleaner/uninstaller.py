@@ -44,6 +44,7 @@ class Program:
     view: int = 64
     store: bool = False          # application du Microsoft Store
     package: str = ""            # PackageFullName (Store)
+    sideloaded: bool = False     # même format qu'une application du Store, mais installée sans passer par lui
 
     @property
     def uid(self) -> str:
@@ -52,7 +53,7 @@ class Program:
     @property
     def scope(self) -> str:
         if self.store:
-            return "Store"
+            return "Hors Store" if self.sideloaded else "Store"
         return "Utilisateur" if self.hive == "HKCU" else ("32 bits" if self.view == 32 else "64 bits")
 
 
@@ -90,13 +91,17 @@ def list_programs() -> list[Program]:
     return sorted(out.values(), key=lambda p: p.name.lower())
 
 
+# « Developer » et « Enterprise » : application au format du Store (MSIX) mais installée par son éditeur, comme le
+# nouvel Outlook. On ne garde alors que celles du menu Démarrer : les autres sont des morceaux d'un programme
+# classique (menu du clic droit, par exemple), qu'il ne faut pas retirer seuls.
 _STORE_PS = r"""
 $names = @{}
 Get-StartApps | ForEach-Object { if ($_.AppID -like '*!*') { $names[$_.AppID.Split('!')[0]] = $_.Name } }
-Get-AppxPackage | Where-Object { -not $_.IsFramework -and $_.SignatureKind -eq 'Store' -and -not $_.NonRemovable } |
+Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable -and ($_.SignatureKind -eq 'Store' -or
+  ($_.SignatureKind -in 'Developer','Enterprise' -and $names[$_.PackageFamilyName])) } |
 ForEach-Object {
   [pscustomobject]@{ Name = $(if ($names[$_.PackageFamilyName]) { $names[$_.PackageFamilyName] } else { $_.Name });
-    Full = $_.PackageFullName; Version = [string]$_.Version;
+    Full = $_.PackageFullName; Kind = [string]$_.SignatureKind; Version = [string]$_.Version;
     Publisher = ($_.Publisher -replace '^CN=([^,]+).*','$1'); Location = [string]$_.InstallLocation }
 }
 """
@@ -104,7 +109,8 @@ ForEach-Object {
 
 def list_store_apps() -> list[Program]:
     return sorted((Program(name=a["Name"], publisher=a.get("Publisher") or "", version=a.get("Version") or "",
-                           location=a.get("Location") or "", store=True, package=a["Full"])
+                           location=a.get("Location") or "", store=True, package=a["Full"],
+                           sideloaded=a.get("Kind", "Store") != "Store")
                    for a in ps.run_json(_STORE_PS)), key=lambda p: p.name.lower())
 
 

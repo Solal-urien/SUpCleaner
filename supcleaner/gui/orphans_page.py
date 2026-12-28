@@ -11,7 +11,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import BAD, GOOD, WARN, LazyPage, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import fit_columns, BAD, GOOD, WARN, LazyPage, fill_row, make_table, page_header, selected_data
 
 LEVEL = {"élevée": (0, GOOD), "moyenne": (1, WARN), "faible": (2, BAD)}
 
@@ -72,7 +72,7 @@ class OrphansPage(LazyPage):
                             (str(o.files) if o.kind == "Dossier" else "", o.files), (mod, o.modified), o.reason],
                      data=o.path)
             t.item(r, 2).setToolTip(o.path)
-        t.setSortingEnabled(True); t.sortItems(0, Qt.AscendingOrder); t.resizeColumnsToContents()
+        t.setSortingEnabled(True); t.sortItems(0, Qt.AscendingOrder); fit_columns(t)
         total = sum(o.size for o in found)
         hi = [o for o in found if o.confidence == "élevée"]
         self.status.setText(f"{len(found)} reste(s) possible(s), {human_size(total)} ; dont {len(hi)} en confiance "

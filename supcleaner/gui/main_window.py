@@ -206,7 +206,7 @@ class MainWindow(QMainWindow):
     def _ask_update(self, folder: Path) -> None:
         box = QMessageBox(QMessageBox.Question, "Mise à jour",
                           f"Installer la version {self._version} de SUpCleaner (version actuelle : {__version__}) ?\n\n"
-                          "Elle est téléchargée depuis GitHub (environ 55 Mo), contrôlée, puis essayée. SUpCleaner se "
+                          "Elle est téléchargée depuis GitHub (environ 60 Mo), sa signature est vérifiée, puis elle est essayée. SUpCleaner se "
                           "ferme alors et se rouvre. Vos réglages et votre historique sont conservés.", parent=self)
         go = box.addButton("Mettre à jour", QMessageBox.AcceptRole)
         notes = box.addButton("Voir les nouveautés", QMessageBox.ActionRole)

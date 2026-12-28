@@ -15,6 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "tools" / "files.txt"
 WATCHED = ("supcleaner", "tests", "tools")
+# Créé sur le PC de l'auteur (tools/release.py --new-key) : absent de la liste, mais jamais un reste
+KEEP = {"supcleaner/assets/release-keys.txt"}
 IGNORED_PARTS = {"__pycache__", ".mypy_cache", ".pytest_cache", ".hypothesis"}
 CODE_EXT = {".py", ".yaml", ".yml", ".txt", ".toml", ".ini", ".json", ".ico", ".png", ".md"}
 
@@ -24,7 +26,8 @@ def project_files(root: Path = ROOT) -> list[str]:
     for top in WATCHED:
         for p in (root / top).rglob("*"):
             rel = p.relative_to(root)
-            if p.is_file() and not (set(rel.parts) & IGNORED_PARTS) and p.suffix.lower() in CODE_EXT:
+            if p.is_file() and not (set(rel.parts) & IGNORED_PARTS) and p.suffix.lower() in CODE_EXT \
+                    and rel.as_posix() not in KEEP:
                 out.append(rel.as_posix())
     return sorted(out)
 

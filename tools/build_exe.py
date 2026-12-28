@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from supcleaner import __version__  # noqa: E402
+from supcleaner.core import signature  # noqa: E402
 
 VERSION_FILE = """VSVersionInfo(
   ffi=FixedFileInfo(filevers={t}, prodvers={t}),
@@ -60,6 +61,10 @@ def main() -> int:
         return 1
     build.mkdir(exist_ok=True)
     (build / "version.txt").write_text(version_text(__version__), encoding="utf-8")
+
+    if not signature.public_keys():
+        print("Attention : aucune clé publique (tools/release.py --new-key). Cet exécutable fonctionne, mais ne "
+              "pourra pas se mettre à jour en un clic.")
 
     print("1/3 Création de l'exécutable (une à trois minutes)…", flush=True)
     r = subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",  # nosec B603

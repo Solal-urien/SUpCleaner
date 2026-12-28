@@ -3,7 +3,7 @@
 module-path = "supcleaner/uninstaller.py"
 timeout = 60.0
 excluded-modules = []
-test-command = "python -m pytest -x -q -p no:cacheprovider tests/test_uninstaller.py tests/test_v04.py tests/test_v05.py tests/test_uninstaller_guards.py"
+test-command = "python -m pytest -x -q -p no:cacheprovider tests/test_uninstaller.py tests/test_uninstaller_leftovers.py tests/test_uninstaller_guards.py"
 
 [cosmic-ray.distributor]
 name = "local"
