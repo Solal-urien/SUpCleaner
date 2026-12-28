@@ -83,7 +83,8 @@ class HealthPage(QWidget):
 
         self.tree = QTreeWidget(); self.tree.setColumnCount(3)
         self.tree.setHeaderLabels(["Vérification", "État", "Critère"])
-        h = self.tree.header(); h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        h = self.tree.header(); h.setStretchLastSection(False)
+        h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         h.setSectionResizeMode(1, QHeaderView.Stretch); h.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         self.tree.currentItemChanged.connect(self._explain)
         lay.addWidget(self.tree, 1)

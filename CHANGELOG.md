@@ -3,6 +3,14 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.5.1
+
+- Tableaux : chaque colonne suit la largeur de son contenu, sur toutes les pages. Les colonnes courtes (« Type »,
+  « Taille ») restent étroites, la place en trop va aux textes longs, et la répartition suit la taille de la fenêtre
+- Restes proposés après une désinstallation : bouton « Tout cocher », qui devient « Tout décocher »
+- Mises à jour : un logiciel dont winget ne lit pas la version n'est plus coché d'office ni compté dans le bilan, et
+  s'installe vraiment si on le coche (winget refusait, et le journal affichait à tort « déjà à jour »)
+
 ## 1.5.0
 
 - Versions signées : la mise à jour en un clic vérifie une signature Ed25519 faite sur le PC de l'auteur, avec une clé

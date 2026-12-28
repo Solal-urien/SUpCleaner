@@ -127,3 +127,27 @@ def test_orphan_refused_when_installed(removed_program):
     progs = un.list_programs()
     assert [p.name for p in un.installed_matches("discord", progs)] == ["Discord"]
     assert un.installed_matches("Opera GX", progs) == []
+
+
+def _dialog(after):
+    from PySide6.QtWidgets import QApplication
+    from supcleaner.gui.uninstall_page import LeftoverDialog
+    app = QApplication.instance() or QApplication([])
+    found = [un.Leftover("Dossier", r"C:\\Program Files\\Acme", preselected=True, reason="dossier d'installation"),
+             un.Leftover("Registre", r"HKCU\\Software\\Acme", hive="HKCU", reason="même nom")]
+    return app, LeftoverDialog(None, un.orphan("Acme"), found, after)
+
+
+def test_check_all_leftovers_then_none():
+    _app, dlg = _dialog(after=True)
+    assert len(dlg.selected()) == 1 and dlg.btn_all.text() == "Tout cocher" and not dlg.btn_all.isHidden()
+    dlg.btn_all.click()
+    assert len(dlg.selected()) == 2 and dlg.btn_all.text() == "Tout décocher"
+    dlg.btn_all.click()
+    assert dlg.selected() == [] and dlg.btn_all.text() == "Tout cocher"
+    assert dlg.result() == 0                             # cocher ne valide pas la fenêtre
+
+
+def test_check_all_is_not_offered_while_the_program_is_installed():
+    _app, dlg = _dialog(after=False)
+    assert dlg.btn_all.isHidden() and dlg.selected() == []

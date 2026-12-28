@@ -149,6 +149,16 @@ def test_software_ignores_user_choices():
     assert health.software_check(ups[:1], {"Discord.Discord"}).level == "ok"
 
 
+def test_unreadable_versions_do_not_lower_the_score():
+    from supcleaner.updates.software import Upgrade
+    ups = [Upgrade("Product Portal", "Editeur.Portail", "Unknown", "1.4.9", "winget"),
+           Upgrade("Zoom", "Zoom.Zoom", "7.2", "7.3", "winget")]
+    c = health.software_check(ups, {"Zoom.Zoom"})
+    assert c.level == "ok" and c.value == "tous à jour (1 ignoré(s), 1 de version inconnue)"
+    c = health.software_check(ups, set())
+    assert c.level == "warn" and c.value == "1 à mettre à jour : Zoom"
+
+
 def test_drivers_check():
     from supcleaner.updates.drivers import Problem
     assert health.drivers_check([]).level == "ok"

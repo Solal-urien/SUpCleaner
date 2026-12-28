@@ -66,6 +66,7 @@ class DuplicatesPage(QWidget):
         lay.addWidget(self.summary)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Élément", "Emplacement complet", "Taille", "Modifié le"])
+        self.tree.header().setStretchLastSection(False)  # la place en trop va aux emplacements
         self.tree.header().setSectionResizeMode(1, QHeaderView.Stretch)
         self.tree.setTextElideMode(Qt.ElideMiddle)   # chemins longs : début et fin visibles
         self.tree.itemChanged.connect(self._changed)

@@ -390,11 +390,13 @@ def update_checks(d: dict, now: datetime) -> list[Check]:
 
 
 def software_check(upgrades: list, ignored: set[str]) -> Check:
-    todo = [u for u in upgrades if getattr(u, "id", "") not in ignored]
+    kept = [u for u in upgrades if getattr(u, "id", "") not in ignored]
+    todo = [u for u in kept if not getattr(u, "unknown", False)]       # version illisible : peut-être déjà à jour
     about = "Les logiciels non mis à jour gardent des failles connues, souvent exploitées par les virus."
     if not todo:
-        return Check("Mises à jour", "Logiciels", "ok", "tous à jour"
-                     + (f" ({len(upgrades) - len(todo)} ignoré(s))" if len(todo) != len(upgrades) else ""),
+        notes = [f"{n} {what}" for n, what in ((len(upgrades) - len(kept), "ignoré(s)"),
+                                               (len(kept), "de version inconnue")) if n]
+        return Check("Mises à jour", "Logiciels", "ok", "tous à jour" + (f" ({', '.join(notes)})" if notes else ""),
                      about=about, basis=WINDOWS)
     names = ", ".join(getattr(u, "name", "?") for u in todo[:4]) + ("…" if len(todo) > 4 else "")
     return Check("Mises à jour", "Logiciels", "warn", f"{len(todo)} à mettre à jour : {names}",

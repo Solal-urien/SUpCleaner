@@ -17,7 +17,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import fit_columns, cancel_button, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import cancel_button, fill_row, make_table, page_header, selected_data
 from supcleaner.gui.treemap import TreemapWidget
 
 ROLE = Qt.UserRole
@@ -69,7 +69,10 @@ class DiskPage(QWidget):
         self.tree.setHeaderLabels(["Dossier", "Taille", "Part", "Fichiers"])
         self.tree.setSortingEnabled(True)
         self.tree.sortByColumn(1, Qt.DescendingOrder)
-        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        h = self.tree.header()
+        h.setStretchLastSection(False)                   # la place en trop va aux noms des dossiers
+        h.setSectionResizeMode(QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(0, QHeaderView.Stretch)
         self.tree.itemExpanded.connect(self._expand)
         self.tree.itemDoubleClicked.connect(lambda it, _c: self._open_path(it.data(0, ROLE)))
         split.addWidget(self.tree)
@@ -224,7 +227,7 @@ class DiskPage(QWidget):
             fill_row(t, r, [cat, (human_size(size), size),
                             (f"{100 * size / rep.total:.1f} %" if rep.total else "", size), (str(n), n)])
         t.setSortingEnabled(True)
-        fit_columns(t)
+        t.fit()
 
     def _fill_big(self) -> None:
         t = self.t_big
@@ -235,7 +238,7 @@ class DiskPage(QWidget):
             fill_row(t, r, [(human_size(b.size), b.size), os.path.basename(b.path), os.path.dirname(b.path),
                             (f"{date:%d/%m/%Y}", b.mtime)], data=b)
         t.setSortingEnabled(True)
-        fit_columns(t, {2: 420})
+        t.fit()
 
     def _open_big(self) -> None:
         for b in selected_data(self.t_big)[:1]:

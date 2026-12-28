@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QMessa
 
 from supcleaner import startup as st
 from supcleaner.gui.fast_start import FastStartBar
-from supcleaner.gui.common import (fit_columns, LazyPage, BAD, GOOD, MUTED, WARN, fill_row, make_table, page_header,
+from supcleaner.gui.common import (LazyPage, BAD, GOOD, MUTED, WARN, fill_row, make_table, page_header,
                                 remember_selection, restore_selection, run_bg, selected_data, try_action)
 
 SIG_COLOR = {"Valide": GOOD, "Non signé": WARN, "Invalide": BAD, "Non approuvé": BAD}
@@ -115,7 +115,7 @@ class StartupPage(LazyPage):
                 fill_row(t, r, cells, data=i, color=None if i.enabled else MUTED)
             t.setSortingEnabled(True)
             restore_selection(t, keep, uid)
-            fit_columns(t, dict.fromkeys(range(t.columnCount()), 320))
+            t.fit()
         backs = st.backups()
         self.t_back.clearSelection()
         self.t_back.setSortingEnabled(False)
@@ -123,7 +123,7 @@ class StartupPage(LazyPage):
         for r, b in enumerate(backs):
             fill_row(self.t_back, r, [b["date"].replace("T", " "), b["kind"], b["item"]["name"],
                                       b["item"]["command"]], data=r)
-        fit_columns(self.t_back)
+        self.t_back.fit()
 
     def _current_table(self):
         return [self.t_prog, self.t_task, self.t_svc, self.t_back][self.tabs.currentIndex()]

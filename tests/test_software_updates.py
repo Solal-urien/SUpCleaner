@@ -34,7 +34,7 @@ def test_parse_english_with_progress_and_second_table():
                                    "Discord.Discord"]
     assert ups[0].version == "131.0.6778.86" and ups[0].available == "131.0.6778.140" and ups[0].source == "winget"
     assert ups[1].name == "Microsoft Visual C++ 2015-2022 Redist"            # nom tronqué par winget
-    assert ups[2].version == "Unknown"
+    assert [u.unknown for u in ups] == [False, False, True, False]
 
 
 def test_parse_french_aligned_columns():
@@ -65,7 +65,7 @@ def test_upgrade_args_and_codes():
     with pytest.raises(ValueError):
         sw.upgrade_args("Google.Chrome & del C:\\")
     assert sw.explain(0) == "mis à jour"
-    assert sw.explain(0x8A15002B) == "déjà à jour"                    # code sans signe, comme sous Windows
+    assert "aucune mise à jour applicable" in sw.explain(0x8A15002B)  # code sans signe, comme sous Windows
     assert sw.explain(sw._hr(0x8A150101)).startswith("le logiciel est ouvert")
     assert sw.explain(42) == "échec (code 42)"
 
@@ -94,3 +94,31 @@ def test_x86_packages_ask_for_x86(monkeypatch):
     ("Microsoft 365 (Office)", "Microsoft.Office", False), ("Logitech Companion", "Logi.Companion", False)])
 def test_retired_companion_apps(name, pkg, expected):
     assert sw.retired(sw.Upgrade(name, pkg, "1", "2", "winget")) is expected
+
+
+def test_unknown_version_needs_an_explicit_choice(monkeypatch, tmp_path):
+    """Cas réel (1.5.0) : winget refusait, et le journal affichait « déjà à jour »."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from supcleaner.gui.common import checked_data
+    from supcleaner.gui.updates_pages import SoftwarePage
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(sw, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(sw, "winget_path", lambda: "winget.exe")
+    portal = sw.Upgrade("Product Portal", "Editeur.Portail", "Unknown", "1.4.9", "winget")
+    page = SoftwarePage(True)
+    page._fill([portal, sw.Upgrade("Zoom", "Zoom.Zoom", "7.2", "7.3", "winget")])
+    assert [u.id for u in checked_data(page.table)] == ["Zoom.Zoom"]
+    assert page.status.text().startswith("1 mise(s) à jour disponible(s). 1 logiciel(s) de version inconnue")
+    page._fill([portal])
+    assert page.status.text().startswith("Aucune mise à jour certaine.")
+    page.table.item(0, 0).setCheckState(Qt.Checked)
+
+    asked = []
+    monkeypatch.setattr(sw, "run_stream", lambda args, on_text, cancel: asked.append(args) or 0)
+    monkeypatch.setattr("supcleaner.gui.workers.start", lambda _page, fn, **kw: fn(lambda _text: None))
+    page._upgrade()
+    assert "--include-unknown" in asked[0]
+    assert "--include-unknown" not in sw.upgrade_args("Zoom.Zoom")
+    page.deleteLater()
+    app.processEvents()

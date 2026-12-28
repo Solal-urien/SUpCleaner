@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, Q
 from supcleaner import storeapps, uninstaller as un
 from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
-from supcleaner.gui.common import (fit_columns, BAD, GOOD, MUTED, LazyPage, fill_row, wait_cursor, make_table, page_header, remember_selection, restore_selection,
+from supcleaner.gui.common import (BAD, GOOD, MUTED, LazyPage, fill_row, wait_cursor, make_table, page_header, remember_selection, restore_selection,
                                 run_bg, selected_data)
 
 ADVICE_COLOR = {"safe": GOOD, "choice": MUTED, "keep": BAD}
@@ -93,7 +93,7 @@ class UninstallPage(LazyPage):
                     cell.setToolTip(f"{tip.label} : {tip.about}")
             t.setSortingEnabled(True)
             restore_selection(t, keep, key)
-            fit_columns(t, {0: 380})
+            t.fit()
 
     def _sel(self) -> un.Program | None:
         t = self.t_prog if self.tabs.currentIndex() == 0 else self.t_apps
@@ -266,21 +266,42 @@ class LeftoverDialog(QDialog):
             it.setCheckState(0, Qt.Checked if (l.preselected and after) else Qt.Unchecked)
             it.setData(0, Qt.UserRole, l)
             self.tree.addTopLevelItem(it)
-        for c in range(4):
-            self.tree.resizeColumnToContents(c)
         v.addWidget(self.tree, 1)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.btn_all = bb.addButton("Tout cocher", QDialogButtonBox.ResetRole)
+        self.btn_all.setAutoDefault(False)
+        self.btn_all.setVisible(after)                   # programme encore installé : ses fichiers servent toujours
+        self.btn_all.clicked.connect(self._toggle_all)
+        self.tree.itemChanged.connect(self._update_button)
+        self._update_button()
         bb.button(QDialogButtonBox.Ok).setText("Supprimer la sélection")
         bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
         v.addWidget(bb)
 
+    def showEvent(self, event) -> None:
+        """Colonnes mesurées une fois la fenêtre affichée : la police définitive n'est pas connue avant."""
+        super().showEvent(event)
+        for c in range(self.tree.columnCount()):
+            self.tree.resizeColumnToContents(c)
+        self.tree.setColumnWidth(0, self.tree.columnWidth(0) + 12)       # Qt compte mal la place de la case à cocher
+
+    def _items(self) -> list[QTreeWidgetItem]:
+        return [it for i in range(self.tree.topLevelItemCount()) if (it := self.tree.topLevelItem(i)) is not None]
+
+    def _all_checked(self) -> bool:
+        return all(it.checkState(0) == Qt.Checked for it in self._items())
+
+    def _toggle_all(self) -> None:
+        state = Qt.Unchecked if self._all_checked() else Qt.Checked
+        for it in self._items():
+            it.setCheckState(0, state)
+
+    def _update_button(self, *_: object) -> None:
+        """Le bouton annonce ce qu'il fera : tout est déjà coché, il décoche."""
+        self.btn_all.setText("Tout décocher" if self._all_checked() else "Tout cocher")
+
     def selected(self) -> list[un.Leftover]:
-        out = []
-        for i in range(self.tree.topLevelItemCount()):
-            it = self.tree.topLevelItem(i)
-            if it.checkState(0) == Qt.Checked:
-                out.append(it.data(0, Qt.UserRole))
-        return out
+        return [it.data(0, Qt.UserRole) for it in self._items() if it.checkState(0) == Qt.Checked]
 
 
 class OrphanDialog(QDialog):

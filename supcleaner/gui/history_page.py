@@ -5,11 +5,12 @@ import json
 from datetime import date
 
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from supcleaner.core.history import History
 from supcleaner.core.models import human_size
+from supcleaner.gui.common import Table
 from supcleaner.gui.history_chart import TimeChart, ToolChart, by_tool, over_time, tool_name
 
 
@@ -28,9 +29,8 @@ class HistoryPage(QWidget):
         charts = QHBoxLayout(); charts.setSpacing(40); charts.setContentsMargins(0, 12, 0, 12)
         charts.addWidget(self.tools, 2); charts.addWidget(self.time, 3)
         lay.addLayout(charts)
-        self.table = QTableWidget(0, 6)
+        self.table = Table(0, 6)
         self.table.setHorizontalHeaderLabels(["Date", "Type", "Libéré", "Fichiers", "Autres", "Erreurs"])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.verticalHeader().hide()
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
@@ -57,6 +57,7 @@ class HistoryPage(QWidget):
                 if r["simulated"]:
                     it.setForeground(QColor("#9aa0ab"))
                 self.table.setItem(i, j, it)
+        self.table.fit()
 
     def _details(self, row: int, _col: int) -> None:
         d = json.loads(self._runs[row]["details"] or "{}")

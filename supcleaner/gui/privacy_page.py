@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVB
 
 from supcleaner import privacy
 from supcleaner.gui import workers
-from supcleaner.gui.common import (fit_columns, BAD, GOOD, MUTED, WARN, LazyPage, fill_row, make_table, page_header,
+from supcleaner.gui.common import (BAD, GOOD, MUTED, WARN, LazyPage, fill_row, make_table, page_header,
                                    remember_selection, restore_selection, selected_data)
 
 COLOR = {privacy.CUT: GOOD, privacy.OPEN: WARN, privacy.NONE: MUTED, privacy.UNKNOWN: MUTED}
@@ -30,7 +30,7 @@ class PrivacyPage(LazyPage):
             "Ce que Windows envoie à Microsoft ou affiche comme recommandations. SUpCleaner note la valeur d'origine "
             "avant chaque changement : « Rétablir » la remet exactement. Rien n'est coupé d'office, et le bilan de "
             "santé n'en tient pas compte : c'est un choix personnel."))
-        self.table = make_table(["Réglage", "Famille", "État", "Portée", "Modifié par SUpCleaner"], stretch_col=0)
+        self.table = make_table(["Réglage", "Famille", "État", "Portée", "Modifié par SUpCleaner"])
         self.table.itemSelectionChanged.connect(self._explain)
         lay.addWidget(self.table, 1)
         self.detail = QLabel(HINT)
@@ -68,7 +68,7 @@ class PrivacyPage(LazyPage):
             fill_row(t, r, [st.setting.label, st.setting.family,
                             (st.text, st.level, BAD if st.reverted else COLOR[st.level]), scope, "oui" if st.ours else ""],
                      data=st.setting.id)
-        t.setSortingEnabled(True); fit_columns(t)
+        t.setSortingEnabled(True); t.fit()
         restore_selection(t, keep, str)
         n = sum(st.level == privacy.CUT for st in states)
         self.status.setText(f"{n} réglage(s) coupé(s), {sum(st.level == privacy.OPEN for st in states)} actif(s).")

@@ -11,7 +11,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import fit_columns, BAD, GOOD, WARN, LazyPage, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import BAD, GOOD, WARN, LazyPage, fill_row, make_table, page_header, selected_data
 
 LEVEL = {"élevée": (0, GOOD), "moyenne": (1, WARN), "faible": (2, BAD)}
 
@@ -32,7 +32,7 @@ class OrphansPage(LazyPage):
             "sert peut-être encore (récent, ou modules audio). Suppression = Corbeille : gardez-la pleine quelques "
             "jours, le temps de vérifier que vos logiciels s'ouvrent."))
         self.table = make_table(["Confiance", "Type", "Nom", "Emplacement", "Taille", "Fichiers", "Modifié le",
-                                 "Raison"], stretch_col=7)
+                                 "Raison"])
         self.table.itemDoubleClicked.connect(lambda *_: self._open())
         lay.addWidget(self.table, 1)
         self.status = QLabel(); self.status.setObjectName("muted")
@@ -72,7 +72,7 @@ class OrphansPage(LazyPage):
                             (str(o.files) if o.kind == "Dossier" else "", o.files), (mod, o.modified), o.reason],
                      data=o.path)
             t.item(r, 2).setToolTip(o.path)
-        t.setSortingEnabled(True); t.sortItems(0, Qt.AscendingOrder); fit_columns(t)
+        t.setSortingEnabled(True); t.sortItems(0, Qt.AscendingOrder); t.fit()
         total = sum(o.size for o in found)
         hi = [o for o in found if o.confidence == "élevée"]
         self.status.setText(f"{len(found)} reste(s) possible(s), {human_size(total)} ; dont {len(hi)} en confiance "

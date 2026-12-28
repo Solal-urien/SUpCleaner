@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
 from supcleaner.core.models import human_size
 from supcleaner.core.sysbin import MMC, SYS32, launch
 from supcleaner.gui import workers
-from supcleaner.gui.common import (fit_columns, cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row,
+from supcleaner.gui.common import (cancel_button, BAD, GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row,
                                 make_table, page_header)
 from supcleaner.updates import drivers as dv
 from supcleaner.updates import software as sw
@@ -35,9 +35,8 @@ class SoftwarePage(LazyPage):
             "Windows Update liste les mises à jour de Windows lui-même (sécurité, .NET...), comme la page "
             "Windows Update des Paramètres."))
         self.tabs = QTabWidget(); lay.addWidget(self.tabs, 1)
-        self.table = make_table(["", "Logiciel", "Identifiant", "Version installée", "Disponible", "Source"],
-                                stretch_col=1)
-        self.t_win = make_table(["Mise à jour de Windows", "Article", "Gravité", "Taille", "Type"], stretch_col=0)
+        self.table = make_table(["", "Logiciel", "Identifiant", "Version installée", "Disponible", "Source"])
+        self.t_win = make_table(["Mise à jour de Windows", "Article", "Gravité", "Taille", "Type"])
         self.tabs.addTab(self.table, "Logiciels (winget)")
         self.tabs.addTab(self.t_win, "Windows Update")
         self.is_admin = is_admin
@@ -83,17 +82,20 @@ class SoftwarePage(LazyPage):
         t = self.table
         t.setSortingEnabled(False); t.setRowCount(len(ups))
         for r, u in enumerate(ups):
-            fill_row(t, r, ["", u.name, u.id, (u.version, u.version, MUTED if u.version == "Unknown" else None),
+            fill_row(t, r, ["", u.name, u.id, ("inconnue", "", MUTED) if u.unknown else u.version,
                             (u.available, u.available, GOOD), u.source], data=u)
-            check_cell(t, r, u)
-        t.setSortingEnabled(True); fit_columns(t)
+            check_cell(t, r, u, checked=not u.unknown)
+        t.setSortingEnabled(True); t.fit()
+        n_unknown = sum(u.unknown for u in ups); n_sure = len(ups) - n_unknown
         n_ign = len(sw.load_ignored())
         after, self._after = self._after, ""
         self.status.setText((after + " " if after else "")
-                            + (f"{len(ups)} mise(s) à jour disponible(s)." if ups else "Tout est à jour. ✅")
+                            + (f"{n_sure} mise(s) à jour disponible(s)." if n_sure else "Tout est à jour. ✅" if not ups else
+                               "Aucune mise à jour certaine.")
                             + (f" {n_ign} logiciel(s) ignoré(s)." if n_ign else "")
-                            + (" « Unknown » : winget ne sait pas lire la version installée ; la mise à jour "
-                               "reste possible." if any(u.version == "Unknown" for u in ups) else "")
+                            + (f" {n_unknown} logiciel(s) de version inconnue, non coché(s) : ils sont peut-être déjà à jour. "
+                               "En cocher un réinstalle sa dernière version ; « Ignorer ce logiciel » le retire de la "
+                               "liste." if n_unknown else "")
                             + (" Sans droits administrateur, Windows demandera une confirmation pour chaque "
                                "installation." if ups and not self.is_admin else "")
                             + "".join(f" ⚠ « {u.name} » : {sw.RETIRED_WHY}" for u in ups if sw.retired(u)))
@@ -106,7 +108,7 @@ class SoftwarePage(LazyPage):
             fill_row(t, r, [u.title, u.kb, (u.severity, u.severity, sev_color),
                             (human_size(u.size) if u.size else "", u.size),
                             "Importante (Windows l'installera)" if u.recommended else "Facultative"], data=u)
-        t.setSortingEnabled(True); fit_columns(t)
+        t.setSortingEnabled(True); t.fit()
         self.tabs.setTabText(1, f"Windows Update ({len(ups)})")
 
     def _copy_log(self) -> None:
@@ -155,7 +157,7 @@ class SoftwarePage(LazyPage):
                 if self.cancel.is_set():
                     break
                 progress(f"=== {u.name} ({u.version} → {u.available})")
-                code = sw.upgrade(u.id, lambda t: progress(t), self.cancel, sw.architecture(u.name))
+                code = sw.upgrade(u.id, lambda t: progress(t), self.cancel, sw.architecture(u.name), u.unknown)
                 results.append((u, code))
                 progress(f"→ {sw.explain(code)}")
             return results
@@ -211,9 +213,9 @@ class DriversPage(LazyPage):
             "et signés pour votre modèle. Les sites qui « scannent » vos pilotes installent souvent des "
             "versions inadaptées ; à éviter. Un pilote ancien qui fonctionne bien n'a pas besoin d'être changé."))
         self.tabs = QTabWidget(); lay.addWidget(self.tabs, 1)
-        self.t_up = make_table(["", "Mise à jour proposée", "Catégorie", "Fabricant", "Date", "Taille"], stretch_col=1)
-        self.t_pb = make_table(["Périphérique", "Catégorie", "Problème"], stretch_col=0)
-        self.t_inv = make_table(["Périphérique", "Catégorie", "Version", "Fournisseur", "Date", "Âge"], stretch_col=0)
+        self.t_up = make_table(["", "Mise à jour proposée", "Catégorie", "Fabricant", "Date", "Taille"])
+        self.t_pb = make_table(["Périphérique", "Catégorie", "Problème"])
+        self.t_inv = make_table(["Périphérique", "Catégorie", "Version", "Fournisseur", "Date", "Âge"])
         self.tabs.addTab(self.t_up, "Mises à jour proposées")
         self.tabs.addTab(self.t_pb, "Problèmes")
         self.tabs.addTab(self.t_inv, "Pilotes installés")
@@ -255,11 +257,11 @@ class DriversPage(LazyPage):
             fill_row(t, r, [d.device, d.category, d.version, d.provider,
                             (d.date.strftime("%d/%m/%Y") if d.date else "?", d.date or date.min),
                             (f"{age:.0f} an(s)" if age is not None else "", age or 0, WARN if (age or 0) > 5 else None)])
-        t.setSortingEnabled(True); fit_columns(t)
+        t.setSortingEnabled(True); t.fit()
         t = self.t_pb; t.setSortingEnabled(False); t.setRowCount(len(pbs))
         for r, p in enumerate(pbs):
             fill_row(t, r, [p.device, p.category, (f"{p.meaning} (code {p.code})", p.code, BAD)])
-        t.setSortingEnabled(True); fit_columns(t)
+        t.setSortingEnabled(True); t.fit()
         self.tabs.setTabText(1, f"Problèmes ({len(pbs)})")
         self._local_msg = (f"{len(inv)} pilote(s) installé(s) ; "
                            + (f"⚠ {len(pbs)} périphérique(s) en erreur." if pbs else "aucun périphérique en erreur ✅."))
@@ -273,7 +275,7 @@ class DriversPage(LazyPage):
                             (u.date.strftime("%d/%m/%Y") if u.date else "", u.date or date.min),
                             (human_size(u.size) if u.size else "", u.size)], data=u)
             check_cell(t, r, u, checked=False)
-        t.setSortingEnabled(True); fit_columns(t)
+        t.setSortingEnabled(True); t.fit()
         self.tabs.setTabText(0, f"Mises à jour proposées ({len(ups)})")
         self.status.setText(getattr(self, "_after", "") + " " + getattr(self, "_local_msg", "") + (
             f" Windows Update propose {len(ups)} pilote(s) : à installer seulement si vous avez un problème "

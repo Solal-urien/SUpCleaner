@@ -41,6 +41,11 @@ class Upgrade:
     available: str
     source: str
 
+    @property
+    def unknown(self) -> bool:
+        """winget ne lit pas la version installée : il propose la dernière sans savoir si elle est déjà là."""
+        return self.version.casefold() == "unknown"
+
 
 # Calendar, People et Files, ajoutées d'office avec Microsoft 365 : arrêtées par Microsoft le 16 décembre 2026
 RETIRED = re.compile(r"m365companion|365 companion", re.I)
@@ -117,18 +122,19 @@ def architecture(name: str) -> str | None:
     return "x86" if re.search(r"\(x86\)|\bx86\b|32[- ]?bits?", name, re.I) else None
 
 
-def upgrade_args(pkg_id: str, arch: str | None = None) -> list[str]:
+def upgrade_args(pkg_id: str, arch: str | None = None, unknown: bool = False) -> list[str]:
     if not re.fullmatch(r"[\w.+\-]{2,128}", pkg_id):
         raise ValueError(f"identifiant de paquet inattendu : {pkg_id!r}")
     if arch not in (None, "x86", "x64", "arm64"):
         raise ValueError(f"architecture inattendue : {arch!r}")
     return [winget_path(), "upgrade", "--id", pkg_id, "--exact", "--silent",
-            "--accept-package-agreements", *COMMON] + (["--architecture", arch] if arch else [])
+            "--accept-package-agreements", *COMMON] + (["--architecture", arch] if arch else []) \
+        + (["--include-unknown"] if unknown else [])      # sans cela, winget refuse un logiciel de version inconnue
 
 
 def upgrade(pkg_id: str, on_text: Callable[[str], None], cancel: threading.Event | None = None,
-            arch: str | None = None) -> int:
-    return run_stream(upgrade_args(pkg_id, arch), on_text, cancel)
+            arch: str | None = None, unknown: bool = False) -> int:
+    return run_stream(upgrade_args(pkg_id, arch, unknown), on_text, cancel)
 
 
 # --- logiciels à ne pas mettre à jour (choix de l'utilisateur) ---------------------------
@@ -155,7 +161,8 @@ def _hr(code: int) -> int:
 
 
 # Codes de sortie de winget les plus courants (documentation de winget, APPINSTALLER_CLI_ERROR_*)
-EXIT = {0: "mis à jour", _hr(0x8A15002B): "déjà à jour", _hr(0x8A150014): "paquet introuvable",
+EXIT = {0: "mis à jour", _hr(0x8A15002B): "winget n'a trouvé aucune mise à jour applicable",
+        _hr(0x8A150050): "version installée inconnue : non mis à jour", _hr(0x8A150014): "paquet introuvable",
         _hr(0x8A150101): "le logiciel est ouvert : fermez-le puis réessayez",
         _hr(0x8A150102): "une autre installation est en cours",
         _hr(0x8A150109): "redémarrage nécessaire pour terminer",

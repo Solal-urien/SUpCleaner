@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 import threading
 
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QHeaderView, QLabel, QMessageBox,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QLabel, QMessageBox,
                                QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from supcleaner.gui import workers
@@ -33,8 +33,77 @@ class SortItem(QTableWidgetItem):
             return super().__lt__(other)
 
 
-def make_table(headers: list[str], stretch_col: int | None = None) -> QTableWidget:
-    t = QTableWidget(0, len(headers))
+SHORT, NARROWEST = 140, 140      # pixels : colonne courte (« Type », « Taille »), et limite avant défilement horizontal
+
+
+def share_width(natural: list[int], available: int) -> list[int]:
+    """Largeur de chaque colonne, à partir de celle de son contenu et de la place disponible.
+
+    Place en trop : les colonnes courtes gardent la largeur de leur contenu, les longues se partagent le reste
+    (toutes, s'il n'y a aucune colonne longue).
+    Place insuffisante : seules les plus larges sont réduites, toutes à la même limite.
+    """
+    spare = available - sum(natural)
+    if spare >= 0:
+        long = [i for i, w in enumerate(natural) if w > SHORT] or list(range(len(natural)))
+        total, out = sum(natural[i] for i in long), list(natural)
+        for i in long:
+            out[i] += spare * natural[i] // max(1, total)
+        out[long[-1]] += available - sum(out)            # pixels perdus dans les arrondis
+        return out
+    low, high = NARROWEST, max(NARROWEST, *natural)
+    while low < high:                                    # plus grande limite qui tient dans la place disponible
+        middle = (low + high + 1) // 2
+        if sum(min(w, middle) for w in natural) <= available:
+            low = middle
+        else:
+            high = middle - 1
+    out = [min(w, low) for w in natural]
+    rest = available - sum(out)
+    if rest > 0:
+        out[natural.index(max(natural))] += rest
+    return out
+
+
+class Table(QTableWidget):
+    """Tableau dont les colonnes suivent leur contenu et remplissent la largeur, même quand la fenêtre change."""
+
+    def __init__(self, rows: int, columns: int):
+        super().__init__(rows, columns)
+        self._natural: list[int] = []
+        self._ours = False                               # largeur changée par nous, et non à la souris
+        self.horizontalHeader().sectionResized.connect(self._resized)
+
+    def fit(self) -> None:
+        """À appeler après un remplissage : mesure le contenu, puis répartit."""
+        self._ours = True
+        self.resizeColumnsToContents()
+        self._ours = False
+        self._natural = [self.columnWidth(c) for c in range(self.columnCount())]
+        self._share()
+
+    def _share(self) -> None:
+        if not self._natural:
+            return
+        self._ours = True
+        for c, w in enumerate(share_width(self._natural, self.viewport().width())):
+            self.setColumnWidth(c, w)
+        self._ours = False
+
+    def _resized(self, column: int, _old: int, new: int) -> None:
+        if not self._ours and column < len(self._natural):
+            self._natural[column] = new                  # réglée à la souris : gardée comme largeur du contenu
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self._natural:
+            self._share()
+        else:
+            self.fit()
+
+
+def make_table(headers: list[str]) -> Table:
+    t = Table(0, len(headers))
     t.setHorizontalHeaderLabels(headers)
     t.verticalHeader().hide()
     t.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -42,26 +111,7 @@ def make_table(headers: list[str], stretch_col: int | None = None) -> QTableWidg
     t.setAlternatingRowColors(True)
     t.setSortingEnabled(True)
     t.setWordWrap(False)
-    h = t.horizontalHeader()
-    h.setSectionResizeMode(QHeaderView.Interactive)
-    h.setStretchLastSection(True)
-    if stretch_col is not None:
-        h.setSectionResizeMode(stretch_col, QHeaderView.Stretch)
     return t
-
-
-def fit_columns(t: QTableWidget, limits: dict[int, int] | None = None) -> None:
-    """Colonnes à la largeur de leur contenu (limits : largeur maximale par colonne), la dernière jusqu'au bord droit.
-
-    Après un remplissage, Qt garde parfois la dernière colonne à sa largeur minimale et laisse un vide à droite.
-    Couper puis remettre l'étirement l'oblige à refaire le calcul.
-    """
-    t.resizeColumnsToContents()
-    for c, limit in (limits or {}).items():
-        t.setColumnWidth(c, min(t.columnWidth(c), limit))
-    h = t.horizontalHeader()
-    h.setStretchLastSection(False)
-    h.setStretchLastSection(True)
 
 
 def fill_row(t: QTableWidget, row: int, cells: list, data: Any = None,

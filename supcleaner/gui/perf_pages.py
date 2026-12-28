@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QMessageBox, QPus
 
 from supcleaner.core.models import human_size
 from supcleaner.gui import workers
-from supcleaner.gui.common import (fit_columns, GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row, make_table,
+from supcleaner.gui.common import (GOOD, MUTED, WARN, LazyPage, check_cell, checked_data, fill_row, make_table,
                                 page_header, selected_data)
 from supcleaner.perf import gamemode as gm
 from supcleaner.perf import optimizer as opt
@@ -34,7 +34,7 @@ class PerformancePage(LazyPage):
             "Il reste installé et s'ouvre normalement si vous le lancez vous-même. « Réveiller » remet "
             "exactement l'état d'avant."))
         self.table = make_table(["Programme", "Éditeur", "État", "Au démarrage", "En arrière-plan",
-                                 "Mémoire", "Processeur", "Remarque"], stretch_col=7)
+                                 "Mémoire", "Processeur", "Remarque"])
         lay.addWidget(self.table, 1)
         self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
         lay.addWidget(self.status)
@@ -71,7 +71,7 @@ class PerformancePage(LazyPage):
                             (f"{g.cpu:.1f} %" if g.procs else "", g.cpu),
                             (note, note, WARN if g.caution else None)],
                      data=g.key, color=MUTED if g.sleeping else None)
-        t.setSortingEnabled(True); t.sortItems(5, Qt.DescendingOrder); fit_columns(t)
+        t.setSortingEnabled(True); t.sortItems(5, Qt.DescendingOrder); t.fit()
         n = sum(1 for g in groups if g.sleeping)
         total = sum(g.ram for g in groups if not g.sleeping)
         self.status.setText(f"{len(groups)} programme(s) ; {n} en veille. Mémoire utilisée en arrière-plan par "
@@ -137,7 +137,7 @@ class GameModePage(LazyPage):
             "conseillés (mises à jour, synchronisation) sont cochés d'office ; les lanceurs de jeux, "
             "Discord et la musique ne le sont jamais. Fermer SUpCleaner arrête le mode jeu."))
         self.info = QLabel(); self.info.setWordWrap(True); lay.addWidget(self.info)
-        self.table = make_table(["", "Processus", "Fenêtre", "Mémoire", "Processeur", "Remarque"], stretch_col=5)
+        self.table = make_table(["", "Processus", "Fenêtre", "Mémoire", "Processeur", "Remarque"])
         lay.addWidget(self.table, 1)
         self.status = QLabel(); self.status.setObjectName("muted"); self.status.setWordWrap(True)
         lay.addWidget(self.status)
@@ -179,7 +179,7 @@ class GameModePage(LazyPage):
                             (f"{p.cpu:.1f} %", p.cpu), (why or os.path.dirname(p.exe), why)],
                      data=p, color=MUTED if not ok else None)
             check_cell(t, r, p, checked=gm.suggested(p), enabled=ok)
-        t.setSortingEnabled(True); fit_columns(t)
+        t.setSortingEnabled(True); t.fit()
         parts = ["Mode Jeu de Windows : " + {True: "activé ✅", False: "désactivé (à activer dans les réglages)",
                                              None: "état inconnu"}[win_gm]]
         if state:
