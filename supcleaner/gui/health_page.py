@@ -202,7 +202,7 @@ class HealthPage(QWidget):
         if fix is not None:
             self.btn_fix.setText(fix[0])
             self.btn_fix.setProperty("target", fix[1])
-            needs_admin = fix[1] in ("repair", "recovery_key", "fast_on", "fast_off")
+            needs_admin = fix[1] in ("repair", "recovery_key", "fast_on", "fast_off", "firmware")
             self.btn_fix.setEnabled(self.is_admin or not needs_admin)
             self.btn_fix.setToolTip("Nécessite les droits administrateur" if needs_admin and not self.is_admin else "")
 
@@ -220,6 +220,23 @@ class HealthPage(QWidget):
             self._show_key()
         elif target in ("fast_on", "fast_off"):
             self._set_fast(target == "fast_on")
+
+        elif target == "firmware":
+            self._open_firmware()
+
+    # ----------------------------------------------------------------- BIOS/UEFI
+    def _open_firmware(self) -> None:
+        if QMessageBox.question(
+                self, "Redémarrer dans le BIOS",
+                "Le PC va redémarrer tout de suite et ouvrir le BIOS/UEFI. Enregistrez votre travail.\n\n"
+                "• Si le disque est chiffré (BitLocker), Windows peut demander sa clé de récupération ensuite : "
+                "notez-la avant, hors de ce PC.\n"
+                "• Cherchez « Secure Boot », passez-le sur Enabled, puis enregistrez (souvent F10).\n"
+                "• Ne changez rien d'autre. Si Windows ne démarre plus, remettez Secure Boot sur Disabled.\n\n"
+                "Redémarrer maintenant ?") != QMessageBox.Yes:
+            return
+        workers.start(self, repair.restart_to_firmware,
+                      on_error=lambda m: QMessageBox.warning(self, "Redémarrer dans le BIOS", m))
 
     # ----------------------------------------------------------------- démarrage rapide
     def _set_fast(self, on: bool) -> None:

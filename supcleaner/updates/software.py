@@ -42,6 +42,16 @@ class Upgrade:
     source: str
 
 
+# Calendar, People et Files, ajoutées d'office avec Microsoft 365 : arrêtées par Microsoft le 16 décembre 2026
+RETIRED = re.compile(r"m365companion|365 companion", re.I)
+RETIRED_WHY = ("abandonnée par Microsoft depuis décembre 2026. Ne la mettez pas à jour, désinstallez-la : Paramètres > "
+               "Applications > Applications installées.")
+
+
+def retired(u: Upgrade) -> bool:
+    return bool(RETIRED.search(f"{u.id} {u.name}"))
+
+
 def _clean(line: str) -> str:
     """winget anime un indicateur de progression avec des retours chariot : on garde la fin de ligne."""
     return line.split("\r")[-1].rstrip()

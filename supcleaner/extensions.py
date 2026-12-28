@@ -154,11 +154,18 @@ def chromium_extensions(b: Browser, profile: Path) -> list[Extension]:
 # ---------------------------------------------------------------------------
 # Firefox
 # ---------------------------------------------------------------------------
+# Emplacements réservés à Mozilla : modules livrés avec Firefox ou mis à jour par lui, absents de sa page
+# « Extensions ». Les dossiers communs à tout le PC (app-global, app-system-local...) restent affichés :
+# un autre logiciel peut y déposer une extension.
+FIREFOX_INTERNAL = {"app-system-defaults", "app-builtin", "app-builtin-addons", "app-system-addons",
+                    "app-system-profile"}
+
+
 def firefox_extensions(b: Browser, profile: Path) -> list[Extension]:
     data = _read_json(profile / "extensions.json")
     out = []
     for a in data.get("addons", []):
-        if a.get("type") != "extension" or a.get("location") in ("app-system-defaults", "app-builtin"):
+        if a.get("type") != "extension" or a.get("location") in FIREFOX_INTERNAL:
             continue
         up = a.get("userPermissions") or {}
         perms = [p for p in up.get("permissions", []) if isinstance(p, str)]

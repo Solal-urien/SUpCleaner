@@ -51,6 +51,7 @@ FIXES = {
     "devicesecurity": ("Ouvrir « Sécurité de l'appareil »", "uri:windowsdefender://devicesecurity"),
     "encryption": ("Ouvrir « Chiffrement de l'appareil »", "uri:ms-settings:deviceencryption"),
     "recovery_key": ("Afficher la clé de récupération", "recovery_key"),
+    "firmware": ("Redémarrer dans le BIOS…", "firmware"),
     "uac": ("Ouvrir les réglages du contrôle de compte", "uac"),
     "windowsupdate": ("Ouvrir Windows Update", "uri:ms-settings:windowsupdate"),
     "storagesense": ("Ouvrir l'Assistant Stockage", "uri:ms-settings:storagesense"),
@@ -231,8 +232,11 @@ def security_checks(d: dict, is_admin: bool) -> list[Check]:
         out.append(Check(S, "Démarrage sécurisé", "ok", "activé", about=about_sb, basis=MICROSOFT))
     elif sb == "off":
         out.append(Check(S, "Démarrage sécurisé", "warn", "désactivé",
-                         "Il s'active dans le BIOS/UEFI (menu Sécurité ou Démarrage). Windows 11 le demande.",
-                         about_sb, MICROSOFT, "devicesecurity"))
+                         "Il ne s'active pas dans Windows, mais dans le BIOS/UEFI (programme de la carte mère qui "
+                         "démarre avant Windows), sous « Secure Boot », menu Security, Boot ou System "
+                         "Configuration. Ce PC démarre déjà en mode UEFI : il n'y a rien à convertir. Notez "
+                         "d'abord la clé de récupération BitLocker si le disque est chiffré.",
+                         about_sb, MICROSOFT, "firmware"))
     elif sb == "unsupported":
         out.append(Check(S, "Démarrage sécurisé", "warn", "non pris en charge (démarrage BIOS hérité)",
                          "Tapez msinfo32 dans le menu Démarrer et regardez « Mode BIOS ». Si c'est « Hérité », "

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QPushButton, QSpinBox,
@@ -13,9 +13,14 @@ from supcleaner.cleaning import winapp2
 from supcleaner.cleaning.browsers import cookie_domains, normalize_domain
 from supcleaner.gui import workers
 from supcleaner import __version__
-from supcleaner.core import newversion
+from supcleaner.core import newversion, taskbar
+from supcleaner.core.log import log
 from supcleaner.core.config import Settings
 from supcleaner.core.paths import data_dir
+
+BY_HAND = ("Faites-le à la main : clic droit sur l'icône de SUpCleaner dans la barre des tâches, puis « Épingler à la "
+           "barre des tâches ».")
+PIN_WAIT_S = 120                 # temps laissé pour répondre à la question de Windows
 
 
 class SettingsPage(QWidget):
@@ -123,7 +128,15 @@ class SettingsPage(QWidget):
         b_desk.clicked.connect(lambda: self._shortcut("Desktop"))
         b_menu = QPushButton("Ajouter au menu Démarrer")
         b_menu.clicked.connect(lambda: self._shortcut("Programs"))
-        for b in (self.btn_diag, b_desk, b_menu):
+        self.btn_pin = QPushButton("Ajouter à la barre des tâches")
+        self.btn_pin.setToolTip("Windows vous demandera de confirmer")
+        self.btn_pin.clicked.connect(self._pin)
+        self._pin_request: taskbar.PinRequest | None = None
+        self._pin_timer = QTimer(self); self._pin_timer.setInterval(500)
+        self._pin_timer.timeout.connect(self._pin_poll)
+        row.addWidget(self.btn_diag); row.addStretch(); v.addLayout(row)
+        row = QHBoxLayout()
+        for b in (b_desk, b_menu, self.btn_pin):
             row.addWidget(b)
         row.addStretch(); v.addLayout(row)
         self.tools_status = QLabel(); self.tools_status.setObjectName("muted"); self.tools_status.setWordWrap(True)
@@ -194,6 +207,52 @@ class SettingsPage(QWidget):
             self.tools_status.setText("Raccourci créé : il lance SUpCleaner en administrateur, avec son icône.")
         except Exception as e:
             self.tools_status.setText(f"Échec de la création du raccourci : {e}")
+
+    # ----------------------------------------------------------------- barre des tâches
+    def _pin(self) -> None:
+        """Windows exige un raccourci dans le menu Démarrer : on le crée (ou le met à jour) d'abord."""
+        from supcleaner.core import shortcut
+        self.btn_pin.setEnabled(False)
+        self.tools_status.setText("Préparation du raccourci…")
+        # Petite pause ensuite : Windows met un instant à remarquer le nouveau raccourci
+        workers.start(self, shortcut.create, "Programs", on_done=lambda _: QTimer.singleShot(1500, self._pin_ask),
+                      on_error=self._pin_failed)
+
+    def _pin_ask(self) -> None:
+        try:
+            self._pin_request = taskbar.PinRequest()
+        except (taskbar.Unavailable, OSError, AttributeError) as e:
+            self._pin_failed(str(e))
+            return
+        self.tools_status.setText("Répondez à la question de Windows, en bas de l'écran.")
+        self._pin_left = PIN_WAIT_S * 1000 // self._pin_timer.interval()
+        self._pin_timer.start()
+
+    def _pin_poll(self) -> None:
+        if self._pin_request is None:
+            return
+        self._pin_left -= 1
+        try:
+            answer = self._pin_request.poll()
+        except OSError as e:
+            self._pin_failed(str(e))
+            return
+        if answer is None and self._pin_left > 0:
+            return
+        self._pin_end("SUpCleaner est dans la barre des tâches. ✅" if answer else
+                      f"SUpCleaner n'a pas été épinglé. {BY_HAND}")
+
+    def _pin_failed(self, msg: str) -> None:
+        log.info("Épinglage à la barre des tâches : %s", msg)
+        self._pin_end(f"Windows n'a pas permis l'ajout automatique. {BY_HAND}")
+
+    def _pin_end(self, text: str) -> None:
+        self._pin_timer.stop()
+        if self._pin_request is not None:
+            self._pin_request.close()
+            self._pin_request = None
+        self.btn_pin.setEnabled(True)
+        self.tools_status.setText(text)
 
     def _diagnostic(self) -> None:
         from supcleaner.core import diagnostic

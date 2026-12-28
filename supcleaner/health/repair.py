@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from supcleaner.core import stream
-from supcleaner.core.sysbin import SYS32
+from supcleaner.core.sysbin import SHUTDOWN, SYS32
 from supcleaner.core.textsearch import fold
 
 DISM = os.path.join(SYS32, "Dism.exe")
@@ -155,3 +155,13 @@ def recovery_keys(drive: str | None = None) -> list[str]:
     drive = drive or os.environ.get("SystemDrive") or "C:"
     r = stream.run_capture([MANAGE_BDE, "-protectors", "-get", drive, "-Type", "RecoveryPassword"], timeout=60)
     return parse_recovery_keys(stream.decode(r.stdout, stream.OEM))
+
+
+def restart_to_firmware() -> None:
+    """Redémarre tout de suite et ouvre le BIOS/UEFI, sans touche à presser au bon moment."""
+    for _ in range(2):       # la première demande échoue sur certains PC, la seconde passe
+        r = stream.run_capture([SHUTDOWN, "/r", "/fw", "/t", "0"], timeout=30)
+        if r.returncode == 0:
+            return
+    raise RuntimeError(f"Ce PC refuse l'ouverture directe du BIOS (code {r.returncode}). Redémarrez-le et appuyez "
+                       "plusieurs fois sur Échap, F2, F10 ou Suppr dès l'allumage, selon la marque.")

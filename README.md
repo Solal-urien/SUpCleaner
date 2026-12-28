@@ -61,7 +61,7 @@ Le numéro est dans `supcleaner/__init__.py`. Une étiquette Git (un nom fixe do
 les vérifications sur GitHub, puis dépose le zip dans une « release » en brouillon, à relire et publier à la main :
 
 ```powershell
-git tag v1.2.1; git push origin v1.2.1
+git tag v1.3.1; git push origin v1.3.1
 ```
 
 ## Mise à jour vers une nouvelle version
@@ -214,6 +214,8 @@ et sa page dans `gui/`, sur le même modèle.
 | | Page Confidentialité (diagnostics facultatifs, publicité, recommandations, Recall, Copilot) avec retour exact à la valeur d'origine ; bilan : démarrage rapide (modifiable) et restauration à un instant donné (état, place occupée) | ✅ 1.1.0 |
 | | Confidentialité : neuf réglages de plus (Bing, Edge, suggestions, voix) et alerte quand Windows réactive un réglage coupé ; désinstalleur : avis sur les applications du Store ; démarrage rapide modifiable depuis la page Démarrage | ✅ 1.2.0 |
 | | Règles communautaires du Bloc-notes, de l'Horloge et du stockage des sites : confirmation demandée avant tout nettoyage (notes non enregistrées, alarmes) | ✅ 1.2.1 |
+| | Paramètres : « Ajouter à la barre des tâches » ; bilan : redémarrage direct dans le BIOS pour activer le démarrage sécurisé ; mises à jour : signale les applications Microsoft 365 Companion, abandonnées | ✅ 1.3.0 |
+| | Extensions : les modules internes des versions récentes de Firefox ne sont plus affichés comme « Hors store » | ✅ 1.3.1 |
 
 ## Sauvegardes et retours en arrière
 

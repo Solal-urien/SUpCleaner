@@ -387,7 +387,7 @@ def test_log_filter_and_summary():
 def test_fix_targets_point_to_real_pages():
     pages = {"cleaner", "startup", "software", "drivers", "restore", "hardware", "perf", "disk", "privacy"}
     for label, target in health.FIXES.values():
-        assert label and (target.startswith("uri:") or target in ("repair", "recovery_key", "uac", "fast_on", "fast_off")
+        assert label and (target.startswith("uri:") or target in ("repair", "recovery_key", "uac", "fast_on", "fast_off", "firmware")
                           or target[5:] in pages)
 
 

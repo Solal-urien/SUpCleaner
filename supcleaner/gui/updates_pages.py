@@ -95,7 +95,8 @@ class SoftwarePage(LazyPage):
                             + (" « Unknown » : winget ne sait pas lire la version installée ; la mise à jour "
                                "reste possible." if any(u.version == "Unknown" for u in ups) else "")
                             + (" Sans droits administrateur, Windows demandera une confirmation pour chaque "
-                               "installation." if ups and not self.is_admin else ""))
+                               "installation." if ups and not self.is_admin else "")
+                            + "".join(f" ⚠ « {u.name} » : {sw.RETIRED_WHY}" for u in ups if sw.retired(u)))
 
     def _fill_win(self, ups: list[wu.WinUpdate]) -> None:
         t = self.t_win

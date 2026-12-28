@@ -31,6 +31,7 @@ CIPHER = os.path.join(SYS32, "cipher.exe")
 RSTRUI = os.path.join(SYS32, "rstrui.exe")      # fenêtre « Restauration du système »
 DFRGUI = os.path.join(SYS32, "dfrgui.exe")      # fenêtre « Optimiser les lecteurs »
 POWERCFG = os.path.join(SYS32, "powercfg.exe")
+SHUTDOWN = os.path.join(SYS32, "shutdown.exe")
 MMC = os.path.join(SYS32, "mmc.exe")
 UAC_SETTINGS = os.path.join(SYS32, "UserAccountControlSettings.exe")   # réglage du contrôle de compte
 

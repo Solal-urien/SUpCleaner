@@ -30,6 +30,7 @@ supcleaner/core/report.py
 supcleaner/core/shortcut.py
 supcleaner/core/stream.py
 supcleaner/core/sysbin.py
+supcleaner/core/taskbar.py
 supcleaner/core/textsearch.py
 supcleaner/core/updater.py
 supcleaner/core/winfiles.py
@@ -123,6 +124,8 @@ tests/test_v05.py
 tests/test_v110.py
 tests/test_v120.py
 tests/test_v121.py
+tests/test_v130.py
+tests/test_v131.py
 tests/test_winapp2.py
 tools/build_exe.py
 tools/check.py
