@@ -171,3 +171,47 @@ def test_existing_or_windows_uninstallers_are_not_missing(ghost, tmp_path):
     assert not un.uninstaller_missing(ghost)
     ghost.uninstall = "MsiExec.exe /X{0000}"                        # trouvé par Windows
     assert not un.uninstaller_missing(ghost)
+
+
+def test_another_publisher_with_the_same_product_name_is_left_alone(env):
+    """« Outil » d'un autre éditeur, classé avant ou après dans l'ordre alphabétique."""
+    tmp, fake = env
+    p = un.Program(name="Outil", publisher="Mercure", hive="HKLM", key="o")
+    for pub in ("Alpha", "Mercure", "Zeta"):
+        (tmp / "pf" / pub / "Outil").mkdir(parents=True)
+        fake.put("HKLM", rf"Software\{pub}\Outil", {"x": 1})
+    paths = {l.path for l in un.find_leftovers(p, [])}
+    assert paths == {str(tmp / "pf" / "Mercure" / "Outil"), r"HKLM\Software\Mercure\Outil"}
+
+
+@pytest.mark.parametrize("other", ["a", "z"])
+def test_folder_shared_with_another_program_is_never_proposed(env, other):
+    tmp, _ = env
+    shared = tmp / "pf" / "Outil"
+    shared.mkdir()
+    p = un.Program(name="Outil", hive="HKLM", key="m", location=str(shared))
+    assert names(un.find_leftovers(p, [p])) == {"Outil"}
+    assert un.find_leftovers(p, [p, un.Program(name="Autre", hive="HKLM", key=other, location=str(shared))]) == []
+
+
+def test_startup_entries_of_other_programs_are_never_proposed(env):
+    tmp, _ = env
+
+    def item(kind, name):
+        return st.StartupItem(kind=kind, name=name, enabled=True, command="", exe="", location="x", scope="")
+    p = un.Program(name="Merlin Outil", hive="HKLM", key="m")
+    items = [item("Service", "Merlin Outil"), item(st.KIND_TASK, "Alpha"), item(st.KIND_TASK, "Zeta"),
+             item(st.KIND_TASK, "Merlin Outil Mise a jour")]
+    assert [l.path for l in un.find_leftovers(p, [], items)] == ["Merlin Outil Mise a jour (x)"]
+
+
+def test_publisher_is_only_removed_from_the_start_of_the_name():
+    assert un.name_keys(un.Program(name="Grand Logiciel", publisher="Abc")) == {"grand logiciel"}
+    assert un.name_keys(un.Program(name="Abc Logiciel", publisher="Abc")) == {"abc logiciel", "logiciel"}
+
+
+def test_32_bit_registry_keys_are_searched_too(env):
+    _, fake = env
+    fake.put("HKLM", r"Software\Outil", {"x": 1}, view=32)
+    (l,) = un.find_leftovers(un.Program(name="Outil", hive="HKLM", key="o"), [])
+    assert (l.path, l.view) == (r"HKLM\Software\Outil", 32)

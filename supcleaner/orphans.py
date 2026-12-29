@@ -364,7 +364,7 @@ def scan() -> list[Orphan]:
     from supcleaner import uninstaller
     programs = uninstaller.list_programs()
     try:
-        programs += uninstaller.list_store_apps()
+        programs += uninstaller.list_store_apps(hidden=True)
     except Exception as e:
         log.warning("Restes : applications du Store illisibles (%s)", e)
     from supcleaner.cleaning import browsers

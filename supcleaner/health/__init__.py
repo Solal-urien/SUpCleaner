@@ -436,10 +436,18 @@ def update_checks(d: dict, now: datetime, is_admin: bool = True) -> list[Check]:
 
 def software_check(upgrades: list, ignored: set[str]) -> Check:
     kept = [u for u in upgrades if getattr(u, "id", "") not in ignored]
+    from supcleaner.updates.software import retired
+    gone = [u for u in kept if retired(u)]
+    kept = [u for u in kept if not retired(u)]
     todo = [u for u in kept if not getattr(u, "unknown", False)]       # version illisible : peut-être déjà à jour
     about = "Les logiciels non mis à jour gardent des failles connues, souvent exploitées par les virus."
+    if gone and not todo:
+        return Check("Mises à jour", "Logiciels", "warn", f"{len(gone)} abandonné(s) par l'éditeur : "
+                     + ", ".join(getattr(u, "name", "?") for u in gone),
+                     "Un logiciel abandonné ne reçoit plus de correctifs : désinstallez-le depuis la page « Mises à jour "
+                     "des logiciels ».", about, WINDOWS, "software")
     if not todo:
-        notes = [f"{n} {what}" for n, what in ((len(upgrades) - len(kept), "ignoré(s)"),
+        notes = [f"{n} {what}" for n, what in ((len(upgrades) - len(kept) - len(gone), "ignoré(s)"),
                                                (len(kept), "de version inconnue")) if n]
         return Check("Mises à jour", "Logiciels", "ok", "tous à jour" + (f" ({', '.join(notes)})" if notes else ""),
                      about=about, basis=WINDOWS)

@@ -1,4 +1,6 @@
 """Outils de vérification du code."""
+import contextlib
+import sqlite3
 import subprocess
 import sys
 import tomllib
@@ -73,3 +75,22 @@ def test_author_key_is_never_a_leftover(tmp_path):
     (tmp_path / "supcleaner" / "assets").mkdir()
     (tmp_path / "supcleaner" / "assets" / "release-keys.txt").write_text("clé", encoding="utf-8")
     assert stale.stale(tmp_path) == []
+
+
+def test_mutants_in_annotations_are_dropped(tmp_path):
+    source = ('from __future__ import annotations\n'
+              'X: int | None = 1 | 2\n'
+              'def f(é: str = "é", b: int | None = 3 | 4) -> str | None:\n    return b | 1\n')
+    db = tmp_path / "m.sqlite"
+    pos = [(2, 7), (2, 18), (3, 27), (3, 38), (3, 50), (4, 13)]
+    assert [source.splitlines()[r - 1][c] for r, c in pos] == ["|"] * 6
+    with contextlib.closing(sqlite3.connect(db)) as c, c:
+        c.execute("CREATE TABLE work_items (job_id)")
+        c.execute("CREATE TABLE mutation_specs (job_id, start_pos_row, start_pos_col)")
+        for i, (r, col) in enumerate(pos):
+            c.execute("INSERT INTO work_items VALUES (?)", (i,))
+            c.execute("INSERT INTO mutation_specs VALUES (?, ?, ?)", (i, r, col))
+    assert mutation.drop_annotations(db, source) == 3
+    with contextlib.closing(sqlite3.connect(db)) as c:
+        assert [x for x, in c.execute("SELECT job_id FROM work_items ORDER BY job_id")] == [1, 3, 5]
+    assert mutation.annotation_spans(source.split("\n", 1)[1]) == []       # annotations exécutées : à tester

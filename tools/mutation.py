@@ -13,13 +13,17 @@ modification) est écrit dans mutation-report.md, à la racine du projet.
 """
 from __future__ import annotations
 
+import ast
+import contextlib
 import os
 import shutil
 import signal
+import sqlite3
 import subprocess  # nosec B404
 import sys
 import tempfile
 import time
+import tomllib
 from collections import Counter
 from pathlib import Path
 
@@ -34,7 +38,6 @@ def venv_config(cfg: Path, python: str = PY) -> Path:
     Sous Windows, « python » peut désigner un autre Python que celui de l'environnement
     virtuel (où pytest est installé) : le test de mutation échouerait alors entièrement.
     """
-    import tomllib
     conf = tomllib.loads(cfg.read_text(encoding="utf-8"))["cosmic-ray"]
     cmd = conf["test-command"]
     if cmd.startswith("python "):
@@ -76,9 +79,39 @@ def copy_project(dest: Path, root: Path = ROOT) -> Path:
     return dest
 
 
+def annotation_spans(source: str) -> list[tuple[tuple[int, int], tuple[int, int]]]:
+    """Début et fin (ligne, colonne) des annotations de type. Avec « from __future__ import annotations », Python ne les
+    exécute jamais : un mutant y survit toujours, sans rien dire des tests."""
+    tree = ast.parse(source)
+    if not any(isinstance(n, ast.ImportFrom) and n.module == "__future__"
+               and any(a.name == "annotations" for a in n.names) for n in tree.body):
+        return []
+    lines = source.splitlines()
+    spans = []
+    for node in ast.walk(tree):
+        found = [getattr(node, "returns", None), getattr(node, "annotation", None)]
+        for a in found:
+            if isinstance(a, ast.expr) and a.end_lineno is not None and a.end_col_offset is not None:
+                # ast compte en octets, cosmic-ray en caractères : différent après un accent
+                start, end = (len(lines[ln - 1].encode("utf-8")[:col].decode("utf-8"))
+                              for ln, col in ((a.lineno, a.col_offset), (a.end_lineno, a.end_col_offset)))
+                spans.append(((a.lineno, start), (a.end_lineno, end)))
+    return spans
+
+
+def drop_annotations(db: Path, source: str) -> int:
+    """Retire de la base les mutants placés dans une annotation ; renvoie leur nombre."""
+    spans = annotation_spans(source)
+    with contextlib.closing(sqlite3.connect(db)) as c, c:
+        jobs = [(job,) for job, row, col in c.execute("SELECT job_id, start_pos_row, start_pos_col FROM mutation_specs")
+                if any(a <= (row, col) < b for a, b in spans)]
+        c.executemany("DELETE FROM mutation_specs WHERE job_id = ?", jobs)
+        c.executemany("DELETE FROM work_items WHERE job_id = ?", jobs)
+    return len(jobs)
+
+
 def _count_results(db: Path) -> int:
     """Nombre de mutants déjà évalués (lecture seule, pendant que cosmic-ray écrit)."""
-    import sqlite3
     try:
         with sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=1) as c:
             return int(c.execute("SELECT COUNT(*) FROM work_results").fetchone()[0])
@@ -113,6 +146,8 @@ def run_one(cfg: Path, project: Path) -> tuple[str, Counter, list[tuple[str, int
     conf = str(venv_config(cfg))
     subprocess.run([PY, "-m", "cosmic_ray.cli", "init", conf, str(db)], cwd=project,  # nosec B603
                    check=True, capture_output=True)
+    source = project / tomllib.loads(cfg.read_text(encoding="utf-8"))["cosmic-ray"]["module-path"]
+    drop_annotations(db, source.read_text(encoding="utf-8"))
     from cosmic_ray.work_db import WorkDB, use_db
     with use_db(str(db), WorkDB.Mode.open) as wdb:
         total = wdb.num_work_items

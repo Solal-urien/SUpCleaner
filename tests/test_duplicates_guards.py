@@ -155,3 +155,42 @@ def test_last_folder_copy_is_kept_when_the_other_one_vanished(tmp_path):
     shutil.rmtree(tmp_path / "b")
     n, _, errors = dup.delete_folders(groups, {str(tmp_path / "a")})
     assert n == 0 and (tmp_path / "a").is_dir() and errors
+
+
+@pytest.mark.parametrize("size, shift", [(299, 0), (301, 0), (300, 3), (300, -3)])
+def test_file_changed_since_the_scan_is_never_deleted(tmp_path, size, shift):
+    """Taille ou date différente, dans un sens ou dans l'autre ; le groupe suivant est quand même traité."""
+    old = float(int(time.time()) - 1000)
+    g1, g2 = _group(tmp_path / "1", [("a", old), ("b", old)]), _group(tmp_path / "2", [("a", old), ("b", old)])
+    w(tmp_path / "1" / "b", b"s" * size, old + shift)
+    chosen = {str(tmp_path / d / "b") for d in "12"}
+    n, _, errors = dup.delete([g1, g2], chosen)
+    assert n == 1 and len(errors) == 1 and (tmp_path / "1" / "b").exists()
+    w(tmp_path / "3" / "x", b"")
+    g3 = _group(tmp_path / "3", [("a", old), ("b", old)])
+    w(tmp_path / "3" / "a", b"s" * size, old + shift)                       # cette fois, c'est la copie à garder
+    n, _, errors = dup.delete([g3], {str(tmp_path / "3" / "b")})
+    assert n == 0 and "disparu ou changé" in errors[0] and (tmp_path / "3" / "b").exists()
+
+
+def test_unreadable_folder_does_not_stop_the_scan(tmp_path, monkeypatch):
+    for n in ("a", "m", "z"):
+        w(tmp_path / "d" / n / "f", b"r" * 40)
+    real = dup.os.scandir
+
+    def scandir(path):
+        if Path(path).name == "m":
+            raise PermissionError(path)
+        return real(path)
+    monkeypatch.setattr(dup.os, "scandir", scandir)
+    groups, st = dup.find([str(tmp_path / "d" / "m"), str(tmp_path / "d"), str(tmp_path / "d")])
+    assert [len(g.files) for g in groups] == [2] and st.errors == 1 and st.scanned == 2
+
+
+def test_online_files_are_never_read(tmp_path, monkeypatch):
+    """Lire un fichier resté en ligne (OneDrive) le téléchargerait."""
+    w(tmp_path / "d" / "a", b"o" * 60); w(tmp_path / "d" / "b", b"o" * 60)
+    w(tmp_path / "d" / "y", b"k" * 50); w(tmp_path / "d" / "z", b"k" * 50)
+    monkeypatch.setattr(dup.fsinfo, "is_cloud_only", lambda st: st.st_size == 60)
+    groups, st = dup.find([str(tmp_path / "d")])
+    assert [g.size for g in groups] == [50] and st.skipped_cloud == 2

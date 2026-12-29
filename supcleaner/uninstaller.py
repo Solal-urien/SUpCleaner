@@ -15,7 +15,7 @@ import subprocess  # nosec B404
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from supcleaner.core import fs, ps, registry
 from supcleaner.core.paths import data_dir, expand_vars
@@ -45,6 +45,7 @@ class Program:
     store: bool = False          # application du Microsoft Store
     package: str = ""            # PackageFullName (Store)
     sideloaded: bool = False     # même format qu'une application du Store, mais installée sans passer par lui
+    hidden: bool = False         # absente du menu Démarrer : peut-être un morceau d'un autre programme
 
     @property
     def uid(self) -> str:
@@ -92,26 +93,57 @@ def list_programs() -> list[Program]:
 
 
 # « Developer » et « Enterprise » : application au format du Store (MSIX) mais installée par son éditeur, comme le
-# nouvel Outlook. On ne garde alors que celles du menu Démarrer : les autres sont des morceaux d'un programme
-# classique (menu du clic droit, par exemple), qu'il ne faut pas retirer seuls.
+# nouvel Outlook. Sans entrée dans le menu Démarrer, c'est le plus souvent un morceau d'un programme classique (menu
+# du clic droit, par exemple), à ne pas retirer seul : « hidden », montré seulement si winget le propose aussi.
+# Un même paquet peut contenir plusieurs applications (Calendar, Files et People de Microsoft 365).
 _STORE_PS = r"""
 $names = @{}
-Get-StartApps | ForEach-Object { if ($_.AppID -like '*!*') { $names[$_.AppID.Split('!')[0]] = $_.Name } }
-Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable -and ($_.SignatureKind -eq 'Store' -or
-  ($_.SignatureKind -in 'Developer','Enterprise' -and $names[$_.PackageFamilyName])) } |
+Get-StartApps | ForEach-Object { if ($_.AppID -like '*!*') { $names[$_.AppID.Split('!')[0]] += @($_.Name) } }
+Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable -and
+  $_.SignatureKind -in 'Store','Developer','Enterprise' } |
 ForEach-Object {
-  [pscustomobject]@{ Name = $(if ($names[$_.PackageFamilyName]) { $names[$_.PackageFamilyName] } else { $_.Name });
+  [pscustomobject]@{ Names = @($names[$_.PackageFamilyName] | Where-Object { $_ }); Name = $_.Name;
     Full = $_.PackageFullName; Kind = [string]$_.SignatureKind; Version = [string]$_.Version;
     Publisher = ($_.Publisher -replace '^CN=([^,]+).*','$1'); Location = [string]$_.InstallLocation }
 }
 """
 
 
-def list_store_apps() -> list[Program]:
-    return sorted((Program(name=a["Name"], publisher=a.get("Publisher") or "", version=a.get("Version") or "",
-                           location=a.get("Location") or "", store=True, package=a["Full"],
-                           sideloaded=a.get("Kind", "Store") != "Store")
-                   for a in ps.run_json(_STORE_PS)), key=lambda p: p.name.lower())
+def _store_app(a: dict) -> Program:
+    raw = a.get("Names") or []
+    names = sorted({str(n) for n in (raw if isinstance(raw, list) else [raw])}, key=str.lower)
+    name = names[0] if len(names) == 1 else f"{', '.join(names)} ({a['Name']})" if names else a["Name"]
+    kind = a.get("Kind", "Store")
+    return Program(name=name, publisher=a.get("Publisher") or "", version=a.get("Version") or "",
+                   location=a.get("Location") or "", store=True, package=a["Full"], sideloaded=kind != "Store",
+                   hidden=kind != "Store" and not names)
+
+
+def list_store_apps(hidden: bool = False) -> list[Program]:
+    """hidden : ajoute les paquets installés hors du Store et absents du menu Démarrer."""
+    apps = [_store_app(a) for a in ps.run_json(_STORE_PS)]
+    return sorted((p for p in apps if hidden or not p.hidden), key=lambda p: p.name.lower())
+
+
+def _id_key(name: str) -> str:
+    """« Microsoft.365CompanionApps » (winget) et « Microsoft.M365Companions » (Windows) : même logiciel."""
+    c = compact(name).replace("m365", "365")
+    return c.removesuffix("apps").removesuffix("app").removesuffix("s")
+
+
+def find_installed(name: str, pkg_id: str, version: str, programs: list[Program]) -> Program | None:
+    """Retrouve dans la liste du Désinstalleur un logiciel annoncé par winget. None : absent."""
+    wanted = name.strip().casefold()
+    tests: list[Callable[[Program], bool]] = [
+        lambda p: p.name.casefold() == wanted,
+        lambda p: p.store and _id_key(p.package.split("_")[0]) == _id_key(pkg_id),
+        lambda p: len(wanted) >= 12 and p.name.casefold().startswith(wanted),      # winget coupe les noms trop longs
+        lambda p: bool(norm(name)) and norm(p.name) == norm(name)]
+    for test in tests:
+        found = [p for p in programs if test(p)]
+        if found:
+            return next((p for p in found if p.version == version), found[0])      # 32 et 64 bits : même nom
+    return None
 
 
 def uninstall(p: Program) -> int:

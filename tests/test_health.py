@@ -449,3 +449,12 @@ def test_memory_integrity_explains_a_missing_setting(virt, hypervisor, fix):
     assert c.level == "warn" and c.fix == fix
     assert ("virtualisation coupée" in c.value) is (fix == "firmware")
     assert ("masquer" if fix == "firmware" else "n'apparaît pas") in c.advice
+
+
+def test_abandoned_software_is_to_be_removed_not_updated():
+    from supcleaner.updates.software import Upgrade
+    old = Upgrade("Microsoft 365 companion apps", "Microsoft.365CompanionApps", "1", "2", "winget")
+    c = health.software_check([old], set())
+    assert c.level == "warn" and "abandonné" in c.value and "désinstallez" in c.advice
+    assert health.software_check([old], {old.id}).value == "tous à jour (1 ignoré(s))"
+    assert health.software_check([old, Upgrade("Zoom", "Zoom.Zoom", "1", "2", "winget")], set()).value == "1 à mettre à jour : Zoom"

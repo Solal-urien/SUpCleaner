@@ -99,3 +99,98 @@ def test_delete_folders_keeps_one_and_rechecks(tmp_path):
     assert n == 1 and freed == 6000 and "modifié" in errors[0]
     assert (tmp_path / "d" / "P1").exists() and not (tmp_path / "d" / "P2").exists()
     assert (tmp_path / "d" / "P3").exists()
+
+
+def test_difference_in_the_middle_of_a_big_file_is_seen(tmp_path):
+    """Début et fin identiques : seule la lecture complète voit que ce ne sont pas des copies."""
+    edge = b"e" * dup.PARTIAL
+    tree(tmp_path / "d" / "A", {"video.bin": edge + b"1" * 100 + edge})
+    tree(tmp_path / "d" / "B", {"video.bin": edge + b"2" * 100 + edge})
+    assert dup.find_folders([str(tmp_path / "d")])[0] == []
+
+
+def test_one_byte_files_are_compared(tmp_path):
+    tree(tmp_path / "d" / "A", {"meme": b"m" * 300, "choix": b"1"})
+    tree(tmp_path / "d" / "B", {"meme": b"m" * 300, "choix": b"2"})
+    assert dup.find_folders([str(tmp_path / "d")])[0] == []
+
+
+@pytest.mark.parametrize("cause", ["illisible", "en ligne", "fichier illisible"])
+def test_anything_not_compared_excludes_all_parents(tmp_path, monkeypatch, cause):
+    """Une partie non lue, même profonde, peut différer : aucun des dossiers qui la contiennent n'est proposé."""
+    for n in ("A", "B"):
+        tree(tmp_path / "d" / n, {"f": b"f" * 400, "1": {"2": {"special": b"s" * 77}}, "zz": {"ok": b"k" * 90}})
+    if cause == "illisible":
+        real = dup.os.scandir
+
+        def scandir(path):
+            if Path(path).name == "2":
+                raise PermissionError(path)
+            return real(path)
+        monkeypatch.setattr(dup.os, "scandir", scandir)
+    elif cause == "en ligne":
+        monkeypatch.setattr(dup.fsinfo, "is_cloud_only", lambda st: st.st_size == 77)
+    else:
+        real_link = dup.fsinfo.is_link
+
+        def is_link(e):
+            if e.name == "special":
+                raise OSError("illisible")
+            return real_link(e)
+        monkeypatch.setattr(dup.fsinfo, "is_link", is_link)
+    groups, stats = dup.find_folders([str(tmp_path / "d")])
+    assert [names(g) for g in groups] == [["zz", "zz"]]          # le reste de l'analyse continue
+    assert (stats.errors, stats.skipped_cloud) == ((0, 2) if cause == "en ligne" else (2, 0))
+
+
+def test_biggest_folders_come_first(tmp_path):
+    for n, size in (("petit", 100), ("gros", 900), ("moyen", 500)):
+        for copy in ("", " - Copie"):
+            tree(tmp_path / "d" / (n + copy), {"f": n[:1].encode() * size})
+    assert [g.size for g in dup.find_folders([str(tmp_path / "d")])[0]] == [900, 500, 100]
+
+
+@pytest.mark.parametrize("changed, message", [("garde", "a disparu ou changé"), ("choisi", "modifié")])
+@pytest.mark.parametrize("bigger", [True, False])
+def test_folder_changed_since_the_scan_is_never_deleted(tmp_path, changed, message, bigger):
+    for n in ("garde", "choisi"):
+        tree(tmp_path / "d" / n, PHOTOS)
+    for n in ("x1", "x2"):
+        tree(tmp_path / "d" / n, {"f": b"x" * 50})
+    groups, _ = dup.find_folders([str(tmp_path / "d")])
+    (tmp_path / "d" / changed / "a.jpg").write_bytes(b"A" * (3001 if bigger else 2999))
+    n, freed, errors = dup.delete_folders(groups, {str(tmp_path / "d" / "choisi"), str(tmp_path / "d" / "x2")})
+    assert len(errors) == 1 and message in errors[0]
+    assert (tmp_path / "d" / "choisi").exists() and (n, freed) == (1, 50)        # le groupe suivant est traité
+
+
+def test_difference_hidden_in_a_subfolder_is_seen(tmp_path):
+    """Même taille et même nom, tout au fond : seul le contenu des sous-dossiers les distingue."""
+    for n, data in (("A", b"1"), ("B", b"2")):
+        tree(tmp_path / "d" / n, {"f": b"f" * 400, "x": {"y": {"special": data * 80}}})
+    assert dup.find_folders([str(tmp_path / "d")])[0] == []
+
+
+def test_subfolder_already_scanned_from_another_root_counts_as_not_compared(tmp_path):
+    tree(tmp_path / "d" / "A", {"f": b"f" * 400, "unique": {"photo": b"p" * 90}})
+    tree(tmp_path / "d" / "B", {"f": b"f" * 400})
+    assert dup.find_folders([str(tmp_path / "d" / "A" / "unique"), str(tmp_path / "d")])[0] == []
+
+
+def test_failed_deletion_is_reported_and_the_rest_continues(tmp_path, monkeypatch):
+    for n in ("a", "b", "c"):
+        tree(tmp_path / "d" / n, {"f": b"f" * 40})
+    real = dup.fs.send_to_recycle_bin
+
+    def refuse_b(path):
+        if path.name == "b":
+            raise PermissionError("ouvert")
+        real(path)
+    monkeypatch.setattr(dup.fs, "send_to_recycle_bin", refuse_b)
+    groups, _ = dup.find_folders([str(tmp_path / "d")])
+    n, freed, errors = dup.delete_folders(groups, {str(tmp_path / "d" / x) for x in "bc"})
+    assert (n, freed, len(errors)) == (1, 40, 1) and "ouvert" in errors[0]
+    tree(tmp_path / "e", {x: b"z" * 30 for x in "abc"})
+    groups, _ = dup.find([str(tmp_path / "e")])
+    n, freed, errors = dup.delete(groups, {str(tmp_path / "e" / x) for x in "bc"})
+    assert (n, freed, len(errors)) == (1, 30, 1) and "ouvert" in errors[0]

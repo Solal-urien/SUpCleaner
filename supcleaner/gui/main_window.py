@@ -33,6 +33,7 @@ from supcleaner.gui.settings_page import SettingsPage
 from supcleaner.gui import theme, workers
 from supcleaner.gui.welcome import WelcomeDialog
 from supcleaner.gui.workers import activity, busy, running, wait_all
+from supcleaner.uninstaller import Program
 
 PRIVACY = "🕵  Confidentialité"
 
@@ -107,6 +108,7 @@ class MainWindow(QMainWindow):
         self._add("💤  Mise en veille des programmes", self.perf)
         self._add("🎮  Mode jeu", self.game)
         self.software = SoftwarePage(is_admin)
+        self.software.uninstall_asked.connect(self._show_program)
         self.drivers = DriversPage(is_admin)
         self._add("⬆  Mises à jour des logiciels", self.software)
         self._add("🔌  Pilotes", self.drivers)
@@ -286,6 +288,10 @@ class MainWindow(QMainWindow):
         """Le menu signale les réglages coupés par SUpCleaner que Windows a réactivés."""
         self._privacy_item.setText(PRIVACY + (f"  ⚠ {n}" if n else ""))
         self._privacy_item.setToolTip(f"{n} réglage(s) réactivé(s) depuis" if n else "")
+
+    def _show_program(self, p: Program) -> None:
+        self.uninstall.reveal(p)
+        self.nav.setCurrentRow(self.stack.indexOf(self.uninstall))
 
     def show_page(self, key: str) -> None:
         page = self.pages.get(key)

@@ -3,6 +3,16 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.5.4
+
+- Mises à jour : bouton « Désinstaller ce logiciel », qui ouvre la bonne ligne du Désinstalleur. Chaque logiciel annoncé
+  par winget est recherché dans le Désinstalleur : ceux qui y manquent sont signalés et se retirent avec winget
+- Désinstalleur : un paquet qui contient plusieurs applications les affiche toutes (Calendar, Files et People de
+  Microsoft 365 n'apparaissaient que sous un seul de ces noms)
+- Un logiciel abandonné par son éditeur n'est plus coché pour une mise à jour ; le bilan conseille de le désinstaller
+- Développement : tests ajoutés sur les suppressions (doublons, restes) après un test de mutation, qui ignore désormais
+  les annotations de type
+
 ## 1.5.3
 
 - Bilan, intégrité de la mémoire : signale quand la virtualisation est coupée dans le BIOS (Windows peut alors masquer

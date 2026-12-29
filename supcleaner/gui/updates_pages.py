@@ -4,11 +4,12 @@ from __future__ import annotations
 import os
 from datetime import date
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                                QTabWidget, QVBoxLayout)
 
+from supcleaner import uninstaller as un
 from supcleaner.core.models import human_size
 from supcleaner.core.sysbin import MMC, SYS32, launch
 from supcleaner.gui import workers
@@ -21,9 +22,12 @@ from supcleaner.updates import windows as wu
 
 # ------------------------------------------------------------------ Logiciels
 class SoftwarePage(LazyPage):
+    uninstall_asked = Signal(object)      # programme à montrer dans le Désinstalleur
+
     def __init__(self, is_admin: bool):
         super().__init__()
         self.ups: list[sw.Upgrade] = []
+        self.installed: list[un.Program] | None = None      # liste du Désinstalleur ; None : pas lue
         self._after = ""                # bilan d'installation, gardé pendant l'actualisation
         self.upgrading = False          # demande une confirmation avant de fermer SUpCleaner
         lay = QVBoxLayout(self); lay.setContentsMargins(24, 20, 24, 16)
@@ -48,6 +52,9 @@ class SoftwarePage(LazyPage):
         self.btn_scan = QPushButton("Actualiser"); self.btn_scan.clicked.connect(self.refresh); row.addWidget(self.btn_scan)
         b = QPushButton("Ignorer ce logiciel"); b.setToolTip("Ne plus proposer de mise à jour pour la ligne sélectionnée")
         b.clicked.connect(self._ignore); row.addWidget(b)
+        self.btn_un = QPushButton("Désinstaller ce logiciel")
+        self.btn_un.setToolTip("Ouvre la ligne sélectionnée dans le Désinstalleur, ou passe par winget si elle n'y est pas")
+        self.btn_un.clicked.connect(self._uninstall); row.addWidget(self.btn_un)
         b = QPushButton("Réafficher les ignorés"); b.clicked.connect(self._unignore); row.addWidget(b)
         b = QPushButton("Copier le journal")
         b.setToolTip("Copie le journal des installations ci-dessus et la dernière liste brute de winget")
@@ -68,14 +75,22 @@ class SoftwarePage(LazyPage):
         workers.start(self, wu.available, on_done=self._fill_win,
                       on_error=lambda m: self.tabs.setTabText(1, "Windows Update (erreur)"))
 
-        def done(ups):
+        def work() -> tuple[list[sw.Upgrade], list[un.Program] | None]:
+            ups = sw.list_upgrades()
+            try:
+                return ups, un.list_programs() + un.list_store_apps(hidden=True)
+            except (OSError, RuntimeError, ValueError):
+                return ups, None           # la vérification croisée est un plus : sans elle, la liste reste utile
+
+        def done(result):
             self.btn_scan.setEnabled(True)
+            ups, self.installed = result
             self._fill(ups)
 
         def fail(msg):
             self.btn_scan.setEnabled(True)
             self.status.setText(f"Erreur : {msg}")
-        workers.start(self, sw.list_upgrades, on_done=done, on_error=fail)
+        workers.start(self, work, on_done=done, on_error=fail)
 
     def _fill(self, ups: list[sw.Upgrade]) -> None:
         self.ups = ups
@@ -84,9 +99,10 @@ class SoftwarePage(LazyPage):
         for r, u in enumerate(ups):
             fill_row(t, r, ["", u.name, u.id, ("inconnue", "", MUTED) if u.unknown else u.version,
                             (u.available, u.available, GOOD), u.source], data=u)
-            check_cell(t, r, u, checked=not u.unknown)
+            check_cell(t, r, u, checked=not u.unknown and not sw.retired(u))
         t.setSortingEnabled(True); t.fit()
-        n_unknown = sum(u.unknown for u in ups); n_sure = len(ups) - n_unknown
+        n_unknown = sum(u.unknown for u in ups); n_sure = sum(not u.unknown and not sw.retired(u) for u in ups)
+        absent = [u.name for u in ups if self.installed is not None and self._match(u) is None]
         n_ign = len(sw.load_ignored())
         after, self._after = self._after, ""
         self.status.setText((after + " " if after else "")
@@ -98,7 +114,9 @@ class SoftwarePage(LazyPage):
                                "liste." if n_unknown else "")
                             + (" Sans droits administrateur, Windows demandera une confirmation pour chaque "
                                "installation." if ups and not self.is_admin else "")
-                            + "".join(f" ⚠ « {u.name} » : {sw.RETIRED_WHY}" for u in ups if sw.retired(u)))
+                            + "".join(f" ⚠ « {u.name} » : {sw.RETIRED_WHY}" for u in ups if sw.retired(u))
+                            + (f" Absent(s) du Désinstalleur : {', '.join(absent)}. « Désinstaller ce logiciel » passera "
+                               "alors par winget." if absent else ""))
 
     def _fill_win(self, ups: list[wu.WinUpdate]) -> None:
         t = self.t_win
@@ -131,6 +149,34 @@ class SoftwarePage(LazyPage):
             sw.set_ignored(u.id, True)
             self._fill([x for x in self.ups if x.id != u.id])
 
+    def _match(self, u: sw.Upgrade) -> un.Program | None:
+        return un.find_installed(u.name, u.id, u.version, self.installed or [])
+
+    def _uninstall(self) -> None:
+        u = self._current() if self.tabs.currentIndex() == 0 else None
+        if u is None:
+            self.status.setText("Sélectionnez un logiciel de l'onglet « Logiciels (winget) ».")
+            return
+        found = self._match(u)
+        if found is not None:
+            self.uninstall_asked.emit(found)
+            return
+        if QMessageBox.question(self, "Désinstaller", f"« {u.name} » ne figure pas dans le Désinstalleur.\n\nLe désinstaller "
+                                f"avec winget ({u.id}) ? Le désinstalleur du logiciel peut s'ouvrir.") != QMessageBox.Yes:
+            return
+        self.cancel.clear(); self.log.clear(); self._busy(True)
+
+        def done(code: int) -> None:
+            self._busy(False)
+            self._after = f"{u.name} : " + ("désinstallé." if code == 0 else f"non désinstallé (code {code}).")
+            self.refresh()
+
+        def fail(m: str) -> None:
+            self._busy(False)
+            self.status.setText(f"Erreur : {m}")
+        workers.start(self, lambda progress: sw.uninstall(u.id, progress, self.cancel), pass_progress=True,
+                      on_progress=self._log, on_done=done, on_error=fail)
+
     def _unignore(self) -> None:
         for i in sw.load_ignored():
             sw.set_ignored(i, False)
@@ -139,7 +185,7 @@ class SoftwarePage(LazyPage):
     def _busy(self, on: bool) -> None:
         self.upgrading = on
         self.btn_cancel.setVisible(on)
-        self.btn_go.setEnabled(not on); self.btn_scan.setEnabled(not on); self.table.setEnabled(not on)
+        self.btn_go.setEnabled(not on); self.btn_un.setEnabled(not on); self.btn_scan.setEnabled(not on); self.table.setEnabled(not on)
 
     def _upgrade(self) -> None:
         if self.tabs.currentIndex() == 1:

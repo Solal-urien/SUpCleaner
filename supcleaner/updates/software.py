@@ -49,8 +49,8 @@ class Upgrade:
 
 # Calendar, People et Files, ajoutées d'office avec Microsoft 365 : arrêtées par Microsoft le 16 décembre 2026
 RETIRED = re.compile(r"m365companion|365 companion", re.I)
-RETIRED_WHY = ("abandonnée par Microsoft depuis décembre 2026. Ne la mettez pas à jour, désinstallez-la : Paramètres > "
-               "Applications > Applications installées.")
+RETIRED_WHY = ("abandonnée par Microsoft depuis décembre 2026. Ne la mettez pas à jour : sélectionnez-la, puis "
+               "« Désinstaller ce logiciel ».")
 
 
 def retired(u: Upgrade) -> bool:
@@ -130,6 +130,13 @@ def upgrade_args(pkg_id: str, arch: str | None = None, unknown: bool = False) ->
     return [winget_path(), "upgrade", "--id", pkg_id, "--exact", "--silent",
             "--accept-package-agreements", *COMMON] + (["--architecture", arch] if arch else []) \
         + (["--include-unknown"] if unknown else [])      # sans cela, winget refuse un logiciel de version inconnue
+
+
+def uninstall(pkg_id: str, on_text: Callable[[str], None], cancel: threading.Event | None = None) -> int:
+    """Pour un logiciel que winget connaît mais qui manque dans le Désinstalleur : winget lance son désinstalleur."""
+    if not re.fullmatch(r"[\w.+\-]{2,128}", pkg_id):
+        raise ValueError(f"identifiant de paquet inattendu : {pkg_id!r}")
+    return run_stream([winget_path(), "uninstall", "--id", pkg_id, "--exact", *COMMON], on_text, cancel)
 
 
 def upgrade(pkg_id: str, on_text: Callable[[str], None], cancel: threading.Event | None = None,

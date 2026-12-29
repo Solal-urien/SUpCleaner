@@ -23,6 +23,7 @@ class UninstallPage(LazyPage):
     def __init__(self, history: History, is_admin: bool):
         super().__init__()
         self.history, self.is_admin = history, is_admin
+        self._wanted: un.Program | None = None       # demandé par la page Mises à jour, sélectionné une fois la liste lue
         self.programs: list[un.Program] = []
         self.apps: list[un.Program] = []
         lay = QVBoxLayout(self); lay.setContentsMargins(24, 20, 24, 16)
@@ -57,13 +58,32 @@ class UninstallPage(LazyPage):
         self.programs = un.list_programs()
         self._fill()
         self.status.setText(f"{len(self.programs)} programmes. Lecture des applications du Store…")
-        run_bg(self, un.list_store_apps, self._apps_done,
+        run_bg(self, lambda: un.list_store_apps(hidden=True), self._apps_done,
                on_error=lambda m: self._status_after_refresh(f"{len(self.programs)} programmes "
                                                              f"(applications du Store illisibles : {m})"))
 
+    def reveal(self, p: un.Program) -> None:
+        """Montre et sélectionne ce programme, même s'il est d'ordinaire caché (composant hors du menu Démarrer)."""
+        self._wanted = p
+        self.tabs.setCurrentWidget(self.t_apps if p.store else self.t_prog)
+        if self._loaded:
+            self.refresh()                           # sinon, la première ouverture de la page s'en charge
+
+    def _select_wanted(self) -> None:
+        p, self._wanted = self._wanted, None
+        if p is None:
+            return
+        t = self.t_apps if p.store else self.t_prog
+        restore_selection(t, {p.uid}, lambda x: x.uid)
+        rows = t.selectionModel().selectedRows()
+        if rows:
+            t.scrollTo(rows[0])
+
     def _apps_done(self, apps) -> None:
-        self.apps = apps
+        wanted = self._wanted.uid if self._wanted else ""
+        self.apps = apps = [p for p in apps if not p.hidden or p.uid == wanted]
         self._fill()
+        self._select_wanted()
         total = sum(p.size_kb for p in self.programs) * 1024
         self._status_after_refresh(f"{len(self.programs)} programmes ({human_size(total)} déclarés), "
                                    f"{len(apps)} applications du Store.")
@@ -146,6 +166,9 @@ class UninstallPage(LazyPage):
             text = (f"Désinstaller « {p.name} » ?\n\nWindows la retire de votre compte, avec ses données. Elle se "
                     "réinstalle en général depuis " + ("le site de son éditeur." if p.sideloaded else
                                                        "le Microsoft Store."))
+            if p.hidden:
+                text += ("\n\n⚠ Elle n'a pas d'entrée dans le menu Démarrer : c'est peut-être un morceau d'un autre "
+                         "programme. Continuez seulement si vous la reconnaissez.")
             if tip.about:
                 text += f"\n\nAvis : {tip.label.lower()}. {tip.about}."
             if tip.level == "keep":
