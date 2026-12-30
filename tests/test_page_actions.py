@@ -1,4 +1,5 @@
 """Pages : ce que fait chaque bouton, avec des données inventées et sans rien toucher sur le PC."""
+import os
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -158,6 +159,72 @@ def test_restore_starts_with_the_last_line(startup, monkeypatch):
     select(page.t_back, "n1", "n3", col=2)
     page.btn_restore.click()
     assert order == [2, 0]
+
+
+def services(monkeypatch, **modes):
+    """Services de Windows inventés : {nom: réglage}."""
+    monkeypatch.setattr(st.ps, "run_json", lambda _script: [
+        {"Name": n, "Display": n, "Mode": m, "State": "Stopped", "Path": "C:/Windows/system32/svchost.exe"}
+        for n, m in modes.items()])
+
+
+def test_advised_services_are_those_of_this_pc(ui, monkeypatch):
+    from supcleaner.gui.startup_page import AdviceDialog
+    from supcleaner.startup import advice
+    services(monkeypatch, WSearch="Auto", Spooler="Auto", fax="Manual", RetailDemo="Disabled", XblGameSave="Manual")
+    found = advice.collect()
+    assert [a.service for a, _ in found] == ["Fax", "RetailDemo", "XblGameSave"]      # recherche, impression : jamais
+    dlg = ui.keep(AdviceDialog(None, found, True))
+    dlg.show()
+    assert [i.service for _, i in dlg.selected()] == ["fax"] and dlg.btn_ok.text() == "Désactiver (1)"
+    assert not dlg.tree.topLevelItem(1).flags() & Qt.ItemIsUserCheckable              # déjà désactivé
+    dlg.tree.topLevelItem(2).setCheckState(0, Qt.Checked)
+    assert dlg.btn_ok.text() == "Désactiver (2)" and dlg.btn_ok.isEnabled()
+    for i in (0, 2):
+        dlg.tree.topLevelItem(i).setCheckState(0, Qt.Unchecked)
+    assert not dlg.btn_ok.isEnabled()
+    dlg.hide()
+    assert not ui.keep(AdviceDialog(None, found, False)).btn_ok.isEnabled()
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_advised_services_are_disabled_only_when_accepted(startup, ui, monkeypatch, accepted):
+    from supcleaner.gui import startup_page
+    page, _ = startup
+    services(monkeypatch, Fax="Manual", MapsBroker="Auto", XboxGipSvc="Manual")
+    done = []
+
+    def set_mode(item, mode):
+        if item.service == "MapsBroker":
+            raise OSError("accès refusé")
+        done.append((item.service, mode))
+    monkeypatch.setattr(startup_page.advice, "set_service_mode", set_mode)
+    monkeypatch.setattr(startup_page.AdviceDialog, "exec", lambda self: accepted)
+    page.is_admin = True
+    page.tabs.setCurrentIndex(2)
+    assert not page.btn_advice.isHidden()
+    page.btn_advice.click()
+    assert done == ([("Fax", "Disabled")] if accepted else []) and page.btn_advice.isEnabled()
+    assert (len(ui.told) == 1 and "1 service(s) désactivé(s)" in ui.told[0]
+            and "MapsBroker) : accès refusé" in ui.told[0]) if accepted else not ui.told
+
+
+def test_services_useful_on_some_pcs_are_not_ticked(ui, monkeypatch):
+    from supcleaner.gui.startup_page import AdviceDialog
+    from supcleaner.startup import advice
+    services(monkeypatch, DiagTrack="Auto", dmwappushservice="Manual", XblAuthManager="Manual", Fax="Manual")
+    dlg = ui.keep(AdviceDialog(None, advice.collect(), True))
+    assert dlg.tree.topLevelItemCount() == 4 and [i.service for _, i in dlg.selected()] == ["Fax"]
+
+
+def test_advised_services_unreadable(startup, monkeypatch):
+    page, _ = startup
+
+    def boom(_script):
+        raise RuntimeError("PowerShell absent")
+    monkeypatch.setattr(st.ps, "run_json", boom)
+    page.btn_advice.click()
+    assert page.status.text() == "Erreur : PowerShell absent" and page.btn_advice.isEnabled()
 
 
 # ------------------------------------------------------------------ Restes de logiciels
@@ -628,3 +695,367 @@ def test_admin_request_replaces_this_window(monkeypatch):
     monkeypatch.setattr(entry, "relaunch_as_admin", lambda: True)
     monkeypatch.setattr(entry, "MainWindow", lambda *_a: pytest.fail("deuxième fenêtre ouverte"))
     assert entry.main() == 0
+
+
+@pytest.fixture
+def launch(monkeypatch):
+    """main() sans vraie fenêtre, ni raccourci, ni boucle d'événements : note ce qui est appelé."""
+    from supcleaner import __main__ as entry
+    app = QApplication.instance() or QApplication([])
+    calls = []
+    window = SimpleNamespace(reveal=lambda: calls.append("fenêtre"), start=lambda: True, still_running=lambda: False)
+    fake_app = SimpleNamespace(setApplicationName=lambda _n: None, setWindowIcon=lambda _i: None, exec=lambda: 7)
+    for name, value in (("QApplication", lambda _argv: fake_app), ("MainWindow", lambda _admin: window),
+                        ("is_admin", lambda: False), ("_fix_shortcuts_later", lambda: calls.append("raccourcis")),
+                        ("_clean_update_later", lambda: calls.append("ancienne version")),
+                        # sans ceci, un test qui se fait passer pour l'exe ouvre une vraie demande de droits sous Windows
+                        ("relaunch_as_admin", lambda: calls.append("droits demandés"))):
+        monkeypatch.setattr(entry, name, value)
+    monkeypatch.setattr(entry.logmod, "setup", lambda: None)
+    monkeypatch.setattr(entry.logmod, "install_qt_handler", lambda: None)
+    monkeypatch.setattr(entry.french, "install", lambda _app: calls.append("français"))
+    monkeypatch.setattr(entry.theme, "apply", lambda _app, name: calls.append(name))
+    monkeypatch.setattr(entry.Settings, "load", lambda: SimpleNamespace(theme="light"))
+    monkeypatch.setattr(entry.sys, "argv", ["supcleaner"])
+    monkeypatch.setattr(entry.sys, "platform", "linux")
+    return SimpleNamespace(entry=entry, calls=calls, window=window, app=app)
+
+
+def test_normal_launch(launch):
+    assert launch.entry.main() == 7
+    assert launch.calls == ["français", "light", "fenêtre", "ancienne version"]
+
+
+def test_launch_stops_if_the_window_says_so(launch):
+    launch.window.start = lambda: False
+    assert launch.entry.main() == 0
+
+
+def test_windows_gives_one_taskbar_icon(launch, monkeypatch):
+    import ctypes
+    ids = []
+    shell = SimpleNamespace(SetCurrentProcessExplicitAppUserModelID=ids.append)
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(shell32=shell), raising=False)
+    monkeypatch.setattr(launch.entry.sys, "platform", "win32")
+    assert launch.entry.main() == 7
+    assert ids == [launch.entry.APP_ID] and "raccourcis" in launch.calls
+
+
+def test_exe_leaves_its_folder_and_never_hangs_on_exit(launch, monkeypatch):
+    """Rester dans son dossier empêcherait la mise à jour ; attendre une tâche de fond garderait l'exe verrouillé."""
+    entry, folders = launch.entry, []
+    monkeypatch.setattr(entry.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(entry.os, "chdir", folders.append)
+    monkeypatch.setattr(entry.logging, "shutdown", lambda: None)
+
+    def leave(code):
+        raise SystemExit(code)
+    monkeypatch.setattr(entry.os, "_exit", leave)
+    launch.window.still_running = lambda: True
+    with pytest.raises(SystemExit) as stop:
+        entry.main()
+    assert stop.value.code == 7 and folders == [entry.os.path.expanduser("~")]
+    assert "droits demandés" in launch.calls and "fenêtre" in launch.calls       # refusés : mode limité
+
+
+def test_update_command_does_not_open_a_window(launch, monkeypatch):
+    argv = ["supcleaner", launch.entry.updater.INSTALL, "dossier"]
+    monkeypatch.setattr(launch.entry.sys, "argv", argv)
+    monkeypatch.setattr(launch.entry.updater, "install", lambda args: 3 if args is argv else 1)
+    assert launch.entry.main() == 3 and launch.calls == []
+
+
+def test_background_tasks_of_the_launch(monkeypatch):
+    import threading
+    from supcleaner import __main__ as entry
+    from supcleaner.core import shortcut
+    done = []
+
+    class Now:                                             # une tâche de fond qui s'exécute tout de suite
+        def __init__(self, target, daemon):
+            assert daemon                                  # n'empêche jamais la fermeture
+            self.start = target
+    monkeypatch.setattr(threading, "Thread", Now)
+    monkeypatch.setattr(entry.updater, "clean_up", lambda: done.append("ménage"))
+
+    def refused():
+        done.append("raccourcis")
+        raise OSError("refusé")
+    monkeypatch.setattr(shortcut, "fix_existing", refused)
+    entry._clean_update_later()
+    entry._fix_shortcuts_later()                           # l'erreur est notée dans le journal, sans plus
+    assert done == ["ménage", "raccourcis"]
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_self_test_really_checks(launch, monkeypatch, missing):
+    entry = launch.entry
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setattr(entry, "QApplication", lambda _argv: launch.app)
+    monkeypatch.setattr(entry.french, "install", lambda _app: True)
+    launch.window.stack = SimpleNamespace(count=lambda: 20)
+    if missing:
+        monkeypatch.setattr(entry, "ICON", "absente.ico")
+    assert entry.self_test() == int(missing)
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_themes(name):
+    """Texte et fond doivent rester bien distincts, et les cases à cocher avoir leur dessin."""
+    from pathlib import Path
+    from PySide6.QtGui import QPalette
+    from supcleaner.gui import theme
+    app = QApplication.instance() or QApplication([])
+    before = app.style().objectName(), app.palette(), app.styleSheet()
+    try:
+        theme.apply(app, name)
+        light = {r: app.palette().color(r).lightness() for r in (QPalette.Text, QPalette.Base)}
+        assert (light[QPalette.Text] > light[QPalette.Base]) is (name == "dark")
+        assert abs(light[QPalette.Text] - light[QPalette.Base]) > 120
+        for image in ("check.svg", "partial.svg"):
+            assert image in app.styleSheet() and Path(theme.__file__).with_name(image).is_file()
+    finally:
+        app.setStyle(before[0]); app.setPalette(before[1]); app.setStyleSheet(before[2])
+
+
+# ------------------------------------------------------------------ Doublons
+@pytest.fixture
+def duplicates(ui, tmp_path):
+    from supcleaner.gui.duplicates_page import DuplicatesPage
+    for path, age in (("a/photo.jpg", 300), ("b/photo - Copie.jpg", 200), ("c/d/photo.jpg", 100), ("a/seul.txt", 0)):
+        f = tmp_path / "racine" / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"s" * 5000 if "seul" in path else b"p" * 4096)
+        t = datetime(2026, 1, 1).timestamp() - age
+        os.utime(f, (t, t))
+    page = ui.keep(DuplicatesPage(ui.history))
+    page.roots.clear(); page.roots.addItem(str(tmp_path / "racine")); page.min_kb.setValue(1)
+    page.btn.click()
+    return page
+
+
+def ticked(page):
+    return sorted(os.path.basename(p) for p in page._selected())
+
+
+def test_duplicates_search(duplicates):
+    assert duplicates.summary.text().startswith("1 groupes de doublons, 8.0 Ko récupérables · 4 fichiers examinés")
+    head = duplicates.tree.topLevelItem(0)
+    assert head.text(0) == "3 copies de « photo.jpg »" and head.childCount() == 3 and duplicates.btn.isEnabled()
+    duplicates.tree.setCurrentItem(head.child(0))
+    assert "photo" in duplicates.compare.toPlainText()
+
+
+def test_one_copy_always_stays(duplicates, ui, monkeypatch):
+    head = duplicates.tree.topLevelItem(0)
+    for i in range(3):
+        head.child(i).setCheckState(0, Qt.Checked)
+    assert len(ticked(duplicates)) == 2 and "Au moins un exemplaire" in duplicates.summary.text()
+    duplicates._set_all(False)
+    assert ticked(duplicates) == [] and duplicates.btn_del.text() == "Mettre à la Corbeille"
+    duplicates.btn_del.click()
+    assert not ui.asked                                    # rien de coché : aucune question
+    for index, kept in ((0, "a"), (1, "d")):               # le plus ancien, le plus récent
+        duplicates.keep.setCurrentIndex(index); duplicates._auto()
+        assert kept not in {os.path.basename(os.path.dirname(p)) for p in duplicates._selected()}
+        assert len(duplicates._selected()) == 2
+    duplicates._set_all(False)
+    duplicates.keep.setCurrentIndex(3)                     # « celui d'un dossier choisi »
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_a: "")
+    duplicates._auto()
+    assert ticked(duplicates) == []
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_a: os.path.join(duplicates.roots.item(0).text(), "b"))
+    duplicates._auto()
+    assert ticked(duplicates) == ["photo.jpg", "photo.jpg"]
+
+
+def test_duplicates_deletion(duplicates, ui, monkeypatch):
+    from supcleaner.gui import duplicates_page
+    binned = []
+
+    def delete(groups, selected):
+        binned.append(set(selected))
+        groups[0].files = [f for f in groups[0].files if f.path not in selected]
+        return 2, 8192, ["x : modifié depuis"]
+    monkeypatch.setattr(duplicates_page.dup, "delete", delete)
+    duplicates._auto()
+    ui.answer = QMessageBox.No
+    duplicates.btn_del.click()
+    assert not binned and "Envoyer 2 fichier(s) à la Corbeille (8.0 Ko)" in ui.asked[0]
+    ui.answer = QMessageBox.Yes
+    duplicates.btn_del.click()
+    assert len(binned[0]) == 2 and duplicates.tree.topLevelItemCount() == 0
+    assert duplicates.summary.text() == "2 doublon(s) envoyé(s) à la Corbeille (8.0 Ko). 1 ignoré(s) : x : modifié depuis"
+    assert ui.history.runs[0][0] == "doublons"
+
+
+def test_refused_deletion_changes_nothing(duplicates, ui, monkeypatch):
+    from supcleaner.gui import duplicates_page
+
+    def refuse(_groups, _selected):
+        raise ValueError("toutes les copies seraient supprimées")
+    monkeypatch.setattr(duplicates_page.dup, "delete", refuse)
+    duplicates._auto()
+    duplicates.btn_del.click()
+    assert ui.told == ["toutes les copies seraient supprimées"] and not ui.history.runs
+    assert duplicates.tree.topLevelItem(0).childCount() == 3
+
+
+def test_identical_folders_and_folder_list(duplicates, ui, monkeypatch, tmp_path):
+    for name in ("Photos", "Photos - Copie"):
+        for i in range(2):
+            f = tmp_path / "racine2" / name / f"{i}.bin"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(bytes([65 + i]) * 3000)
+    duplicates.roots.item(0).setSelected(True)
+    duplicates._remove_root()
+    duplicates.btn.click()
+    assert ui.told == ["Ajoutez au moins un dossier."]
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_a: str(tmp_path / "racine2"))
+    duplicates._add_root()
+    duplicates.mode.setCurrentIndex(1)
+    duplicates.btn.click()
+    head = duplicates.tree.topLevelItem(0)
+    assert head.text(0) == "2 copies du dossier « Photos »" and head.text(3) == "2 fichiers par copie"
+
+
+def test_duplicates_error_and_details(duplicates, ui, monkeypatch):
+    from supcleaner.gui import duplicates_page
+    st_ = duplicates_page.dup.DupStats(skipped_small=1, skipped_empty=2, skipped_cloud=3, hardlinks=4, cancelled=True)
+    duplicates._done(([], st_))
+    text = duplicates.summary.text()
+    assert text.startswith("Recherche interrompue") and "2 fichiers vides" in text and "3 fichiers OneDrive" in text \
+        and "4 liens physiques" in text
+
+    def boom(*_a, **_k):
+        raise RuntimeError("disque retiré")
+    monkeypatch.setattr(duplicates_page.dup, "find", boom)
+    duplicates.btn.click()
+    assert ui.told[-1] == "disque retiré" and duplicates.btn.isEnabled()
+
+
+# ------------------------------------------------------------------ Bilan de santé
+@pytest.fixture
+def bilan(ui, monkeypatch):
+    from supcleaner import health
+    from supcleaner.gui import health_page
+    saved = []
+    monkeypatch.setattr(health, "load_last", lambda: {"score": 88, "date": "2026-12-30T10:05:00", "admin": False})
+    monkeypatch.setattr(health, "save_last", lambda checks, is_admin: saved.append((len(checks), is_admin)))
+    page = ui.keep(health_page.HealthPage(True))
+    page.saved = saved
+    return page
+
+
+def line(page, fix):
+    """Affiche une seule vérification, avec ce bouton, et la sélectionne."""
+    from supcleaner import health
+    page._fill([health.Check("Windows", "Essai", "warn", "x", fix=fix)])
+
+
+def test_health_run(bilan, monkeypatch):
+    from supcleaner import health
+    assert bilan.counts.text() == "Dernier bilan : 88/100, le 30/12/2026 à 10:05 (partiel, sans droits administrateur)."
+    checks = [health.Check("Sécurité", "Bon", "ok", ""), health.Check("Windows", "Moyen", "warn", "x", "Faites ceci"),
+              health.Check("Stockage", "Grave", "bad", "y", "Faites cela", "Rappel", "Critère Microsoft")]
+    monkeypatch.setattr(health, "collect", lambda admin, progress: progress("registre") or checks)
+    bilan.btn_run.click()
+    assert bilan.score.text() == str(health.score(checks)) and bilan.btn_run.isEnabled() and bilan.saved == [(3, True)]
+    assert "Grave" in bilan.tree.currentItem().text(0)              # le plus grave est montré d'abord
+    for part in ("Faites cela", "Rappel", "Critère Microsoft"):
+        assert part in bilan.detail.text()
+    bilan.tree.setCurrentItem(bilan.tree.topLevelItem(0))
+    assert "Sélectionnez une ligne" in bilan.detail.text() and bilan.btn_fix.isHidden()
+
+    def boom(_admin, progress):
+        raise RuntimeError("WMI muet")
+    monkeypatch.setattr(health, "collect", boom)
+    bilan.btn_run.click()
+    assert bilan.status.text() == "Erreur : WMI muet" and bilan.btn_run.isEnabled()
+
+
+def test_every_fix_button_does_something(bilan, monkeypatch):
+    """Un bouton du bilan ajouté sans son action ne ferait rien au clic."""
+    from supcleaner import health
+    from supcleaner.gui import health_page
+    done = []
+    bilan.open_page.connect(done.append)
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: done.append(url.toString()))
+    monkeypatch.setattr(health_page.sysbin, "launch", done.append)
+    for name in ("_repair", "_show_key", "_open_firmware"):
+        monkeypatch.setattr(bilan, name, lambda n=name: done.append(n))
+    monkeypatch.setattr(bilan, "_set_fast", done.append)
+    for fix in health.FIXES:
+        done.clear()
+        line(bilan, fix)
+        assert not bilan.btn_fix.isHidden() and bilan.btn_fix.isEnabled(), fix
+        bilan.btn_fix.click()
+        assert len(done) == 1, fix
+
+
+def test_fast_start_change_updates_its_line(bilan, monkeypatch):
+    from supcleaner import health
+    from supcleaner.gui import health_page
+    answers = [None, SimpleNamespace(on=False, hibernation=True, managed=False)]
+    monkeypatch.setattr(health_page, "ask_and_set", lambda _parent, on: answers.pop(0))
+    bilan.checks = [health.Check("Performances", "Démarrage rapide", "info", "activé", fix="fast_off")]
+    bilan._fill(bilan.checks)
+    bilan._set_fast(False)
+    assert bilan.checks[0].value == "activé"               # question refusée
+    bilan._set_fast(False)
+    assert bilan.checks[0].value == "désactivé" and "Démarrage rapide" in bilan.tree.currentItem().text(0)
+
+
+def test_recovery_key_is_shown_but_never_saved(bilan, ui, monkeypatch):
+    from supcleaner.gui.health_page import repair
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text()))
+    monkeypatch.setattr(repair, "recovery_keys", lambda: ["111111-222222"])
+    bilan._show_key()
+    assert "111111-222222" in shown[0] and "nulle part" in shown[0]
+    monkeypatch.setattr(repair, "recovery_keys", lambda: [])
+    bilan._show_key()
+    assert "Aucune clé" in ui.told[0]
+
+    def boom():
+        raise RuntimeError("refusé")
+    monkeypatch.setattr(repair, "recovery_keys", boom)
+    bilan._show_key()
+    assert ui.told[1] == "Lecture impossible : refusé"
+
+
+def test_repair_shows_its_progress(bilan, ui, monkeypatch):
+    from supcleaner.gui.health_page import repair
+
+    def run(progress, cancel):
+        progress(0, 40, "Image vér"); progress(0, 100, "ifiée\r\n[==  40.0% ]\r\n")
+        bilan._repair()                                    # deuxième clic pendant la réparation : sans effet
+        progress(1, None, "Aucune violation")
+        bilan.btn_stop.click()
+        assert cancel.is_set() and not bilan.btn_stop.isEnabled()
+        return [repair.StepResult("DISM", 0, "réparée", True)]
+    monkeypatch.setattr(repair, "run", run)
+    ui.answer = QMessageBox.No
+    bilan.btn_repair.click()
+    assert bilan.rep.isHidden() and not bilan.repairing
+    ui.answer = QMessageBox.Yes
+    bilan.btn_repair.click()
+    log = bilan.log.toPlainText().splitlines()
+    assert len(ui.asked) == 2 and "Image vérifiée" in log and "Aucune violation" in log and "[==  40.0% ]" not in log
+    assert log[-2:] == ["✅ DISM : réparée", "Arrêté à votre demande."] and "Redémarrez le PC" in ui.told[0]
+    assert not bilan.repairing and bilan.btn_repair.isEnabled() and bilan.rep_bar.value() == 100
+
+
+def test_repair_error_or_missing_source(bilan, ui, monkeypatch):
+    from supcleaner.gui.health_page import repair
+
+    def boom(_progress, _cancel):
+        raise RuntimeError("DISM introuvable")
+    monkeypatch.setattr(repair, "run", boom)
+    bilan.btn_repair.click()
+    assert bilan.log.toPlainText().endswith("Erreur : DISM introuvable") and bilan.btn_repair.isEnabled()
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    monkeypatch.setattr(repair, "run", lambda _p, _c: [repair.StepResult("DISM", 0x800F0915, "source introuvable", False)])
+    bilan.btn_repair.click()
+    assert opened == ["ms-settings:recovery"] and "Réinstaller maintenant" in ui.asked[-1]

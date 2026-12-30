@@ -62,7 +62,7 @@ envoyer sur GitHub.
 À chaque version (numéro dans `supcleaner/__init__.py`), une fois GitHub Actions au vert :
 
 ```powershell
-git tag v1.5.5; git push origin v1.5.5; .venv\Scripts\python.exe tools\release.py
+git tag v1.5.6; git push origin v1.5.6; .venv\Scripts\python.exe tools\release.py
 ```
 
 L'étiquette Git (`tag`) donne un nom fixe à cette version du code. `release.py` crée l'exécutable et signe le zip, puis

@@ -86,6 +86,12 @@ def isolated_pc(monkeypatch, tmp_path_factory):
     def offline(*args, **kwargs):
         pytest.fail("un test a voulu aller sur Internet")
     monkeypatch.setattr(urllib.request, "urlopen", offline)
+    if sys.platform == "win32":
+        import ctypes
+
+        def no_launch(*args):
+            pytest.fail(f"un test a voulu lancer un vrai programme : {args}")
+        monkeypatch.setattr(ctypes.windll.shell32, "ShellExecuteW", no_launch)
     for name in ("delete_file", "send_to_recycle_bin"):
         monkeypatch.setattr(fs, name, guarded(getattr(fs, name)))
     monkeypatch.setattr(registry.Registry, "delete_tree", delete_tree)

@@ -4,10 +4,12 @@ from __future__ import annotations
 import os
 from supcleaner.core.sysbin import show_in_explorer
 
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QMessageBox, QPushButton,
-                               QTabWidget, QVBoxLayout)
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QMessageBox,
+                               QPushButton, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 from supcleaner import startup as st
+from supcleaner.startup import advice
 from supcleaner.gui.fast_start import FastStartBar
 from supcleaner.gui.common import (LazyPage, BAD, GOOD, MUTED, WARN, fill_row, make_table, page_header,
                                 remember_selection, restore_selection, run_bg, selected_data, try_action)
@@ -55,14 +57,19 @@ class StartupPage(LazyPage):
         lay.addWidget(self.status)
         row = QHBoxLayout()
         self.btn_open = QPushButton("Ouvrir l'emplacement"); self.btn_open.clicked.connect(self._open)
-        row.addWidget(self.btn_open); row.addStretch()
+        row.addWidget(self.btn_open)
         self.svc_mode = QComboBox()
         self.svc_mode.addItems(["Automatique", "Automatique (différé)", "Manuel", "Désactivé"])
+        self.btn_advice = QPushButton("Services inutiles…")
+        self.btn_advice.setToolTip("Services de Windows dont un PC personnel peut souvent se passer. Rien n'est changé sans "
+                                   "votre accord.")
+        self.btn_advice.clicked.connect(self._advise)
         self.btn_svc = QPushButton("Appliquer au service"); self.btn_svc.clicked.connect(self._apply_svc)
         self.btn_on = QPushButton("Activer"); self.btn_on.clicked.connect(lambda: self._toggle(True))
         self.btn_off = QPushButton("Désactiver"); self.btn_off.clicked.connect(lambda: self._toggle(False))
         self.btn_del = QPushButton("Supprimer"); self.btn_del.clicked.connect(self._delete)
         self.btn_restore = QPushButton("Restaurer"); self.btn_restore.clicked.connect(self._restore)
+        row.addWidget(self.btn_advice); row.addStretch()
         for b in (self.svc_mode, self.btn_svc, self.btn_on, self.btn_off, self.btn_del, self.btn_restore):
             row.addWidget(b)
         lay.addLayout(row)
@@ -134,7 +141,7 @@ class StartupPage(LazyPage):
         for b in (self.btn_on, self.btn_off):
             b.setVisible(not svc and not back)
         self.btn_del.setVisible(idx in (0, 1))
-        self.svc_mode.setVisible(svc); self.btn_svc.setVisible(svc)
+        self.svc_mode.setVisible(svc); self.btn_svc.setVisible(svc); self.btn_advice.setVisible(svc)
         self.btn_restore.setVisible(back)
         self.btn_open.setVisible(not back)
 
@@ -180,6 +187,34 @@ class StartupPage(LazyPage):
                 break
         self.refresh()
 
+    def _advise(self) -> None:
+        self.btn_advice.setEnabled(False)
+        self.status.setText("Lecture des services de Windows…")
+        run_bg(self, advice.collect, self._show_advice, on_error=self._advice_failed)
+
+    def _advice_failed(self, msg: str) -> None:
+        self.btn_advice.setEnabled(True)
+        self.status.setText(f"Erreur : {msg}")
+
+    def _show_advice(self, found: list) -> None:
+        self.btn_advice.setEnabled(True)
+        self.status.setText("")
+        dlg = AdviceDialog(self, found, self.is_admin)
+        chosen = dlg.selected() if dlg.exec() else []
+        if chosen:
+            self.status.setText("Désactivation…")
+            run_bg(self, advice.disable, lambda errors: self._advice_done(len(chosen), errors), chosen,
+                   on_error=self._advice_failed)
+
+    def _advice_done(self, total: int, errors: list[str]) -> None:
+        text = (f"{total - len(errors)} service(s) désactivé(s), au plus tard au prochain redémarrage. Pour revenir en "
+                "arrière : onglet « Éléments supprimés » > Restaurer.")
+        if errors:
+            QMessageBox.warning(self, "Services", text + "\n\nÉchecs :\n" + "\n".join(errors))
+        else:
+            QMessageBox.information(self, "Services", text)
+        self.refresh()
+
     def _restore(self) -> None:
         for idx in sorted(selected_data(self.t_back), reverse=True):
             try_action(self, st.restore, idx)
@@ -192,3 +227,58 @@ class StartupPage(LazyPage):
                 show_in_explorer(path)
             else:
                 QMessageBox.information(self, "Emplacement", "Fichier introuvable (programme désinstallé ?).")
+
+
+class AdviceDialog(QDialog):
+    """Services proposés à la désactivation. Ceux qui servent encore sur certains PC ne sont pas cochés d'office."""
+
+    def __init__(self, parent, found: list[tuple[advice.Advice, st.StartupItem]], is_admin: bool):
+        super().__init__(parent)
+        self.setWindowTitle("Services inutiles")
+        self.resize(1080, 430)
+        v = QVBoxLayout(self)
+        lab = QLabel("Un service est un programme que Windows lance en arrière-plan. Un PC personnel peut souvent se passer "
+                     "de ceux-ci ; le gain est faible, car la plupart ne démarrent qu'à la demande. Certains ne sont pas "
+                     "cochés. Gardez ceux de Xbox si vous jouez avec un compte Xbox, le Game Pass ou une manette Xbox, la "
+                     "télémétrie si ce PC est inscrit à Windows Insider, et la gestion par une entreprise si ce PC est "
+                     "géré par votre employeur ou votre école. "
+                     "L'ancien réglage est mémorisé et peut être restauré.")
+        lab.setWordWrap(True); v.addWidget(lab)
+        self.tree = QTreeWidget(); self.tree.setRootIsDecorated(False)
+        self.tree.setHeaderLabels(["Service", "À quoi il sert", "Ce que vous perdez", "Réglage actuel"])
+        for a, item in found:
+            off = item.start_mode == "Disabled"
+            it = QTreeWidgetItem([a.name, a.about, a.lost, item.scope])
+            it.setToolTip(0, f"{item.name} ({a.service})")
+            it.setData(0, Qt.UserRole, (a, item))
+            it.setCheckState(0, Qt.Unchecked if off or a.optional else Qt.Checked)
+            if off:                                      # déjà fait : rien à cocher
+                it.setFlags(Qt.ItemIsSelectable)
+                for c in range(4):
+                    it.setForeground(c, MUTED)
+            self.tree.addTopLevelItem(it)
+        v.addWidget(self.tree, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.btn_ok = bb.button(QDialogButtonBox.Ok)
+        self.is_admin = is_admin
+        if not is_admin:
+            self.btn_ok.setToolTip("Nécessite les droits administrateur")
+        self.tree.itemChanged.connect(self._update)
+        self._update()
+        bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        for c in range(self.tree.columnCount()):
+            self.tree.resizeColumnToContents(c)
+        self.tree.setColumnWidth(0, self.tree.columnWidth(0) + 12)       # Qt compte mal la place de la case à cocher
+
+    def _update(self, *_: object) -> None:
+        n = len(self.selected())
+        self.btn_ok.setText(f"Désactiver ({n})" if n else "Désactiver")
+        self.btn_ok.setEnabled(bool(n) and self.is_admin)
+
+    def selected(self) -> list[tuple[advice.Advice, st.StartupItem]]:
+        items = [it for i in range(self.tree.topLevelItemCount()) if (it := self.tree.topLevelItem(i)) is not None]
+        return [it.data(0, Qt.UserRole) for it in items if it.checkState(0) == Qt.Checked]

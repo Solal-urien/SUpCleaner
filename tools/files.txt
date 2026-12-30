@@ -74,6 +74,7 @@ supcleaner/perf/optimizer.py
 supcleaner/perf/processes.py
 supcleaner/privacy.py
 supcleaner/startup/__init__.py
+supcleaner/startup/advice.py
 supcleaner/storeapps.py
 supcleaner/system/__init__.py
 supcleaner/system/disks.py

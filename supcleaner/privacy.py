@@ -86,7 +86,8 @@ SETTINGS = (
             "réautorise la fonction, mais ne les fait pas revenir.", AI),
     Setting("bing", "Résultats Web dans la recherche",
             "La recherche du menu Démarrer envoie ce que vous tapez à Bing pour proposer des pages Web. Couper ne garde "
-            "que les applications, fichiers et réglages du PC. Le même réglage masque aussi les recherches récentes "
+            "que les applications, fichiers et réglages du PC, trouvés aussi vite qu'avant : le service Windows Search, qui "
+            "tient l'index des fichiers, n'est pas touché. Le même réglage masque aussi les recherches récentes "
             "dans l'Explorateur.",
             "HKCU", r"Software\Policies\Microsoft\Windows\Explorer", ("DisableSearchBoxSuggestions",), 1,
             "ms-settings:search-permissions", family=SEARCH),

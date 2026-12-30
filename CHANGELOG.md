@@ -3,6 +3,15 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.5.6
+
+- Démarrage > Services : « Services inutiles… » propose douze services de Windows dont un PC personnel peut souvent se passer,
+  avec leur rôle et ce que l'on perd. Ceux de Xbox, la télémétrie (DiagTrack) et la gestion par une
+  entreprise (dmwappushservice) sont proposés sans être cochés. L'ancien réglage est mémorisé et peut
+  être restauré
+- Confidentialité : « Résultats Web dans la recherche » précise que la recherche des fichiers du PC n'est pas touchée
+- Développement : tests du lancement, des thèmes, des doublons et du bilan de santé
+
 ## 1.5.5
 
 - Nettoyage : « Analyser » mesure tous les éléments, cochés ou non ; les cases ne servent plus qu'à choisir ce qui sera
