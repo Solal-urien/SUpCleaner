@@ -5,8 +5,8 @@ On utilise la variante « Non-CCleaner », qui contient aussi les entrées que C
 gère en interne (nous n'avons pas ses règles intégrées).
 
 Pris en charge : Detect / DetectFile (détection), FileKey (chemin|motifs|RECURSE ou
-REMOVESELF), ExcludeKey (FILE| et PATH|), Warning. Les RegKey (registre) sont lues mais
-pas encore nettoyées : leur nombre est indiqué dans la colonne Remarque.
+REMOVESELF), ExcludeKey (FILE| et PATH|), Warning. Les RegKey (registre) sont ignorées
+volontairement : elles ne libèrent presque rien et peuvent effacer des réglages. Leur nombre figure en remarque.
 """
 from __future__ import annotations
 
@@ -330,7 +330,7 @@ class Winapp2Rule(Rule):
                     seen.add(f)
                     entry.add(f, size)
         if self.e.regkeys and not entry.note:
-            entry.note = f"{self.e.regkeys} clé(s) de registre non traitées (à venir)"
+            entry.note = f"{self.e.regkeys} clé(s) de registre ignorée(s) volontairement"
         return entry
 
     def clean(self, entry: ScanEntry, ctx: Context, report: CleanReport) -> None:

@@ -3,6 +3,23 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.5.5
+
+- Nettoyage : « Analyser » mesure tous les éléments, cochés ou non ; les cases ne servent plus qu'à choisir ce qui sera
+  supprimé. La place totale et celle des éléments cochés sont affichées à part. Un fichier visé par deux règles va
+  toujours à celle qui est cochée
+- Tailles en couleurs selon la place à libérer (rouge dès 1 Go, orange dès 100 Mo, vert en dessous) : Nettoyage, Restes de
+  logiciels, Doublons, restes d'un programme désinstallé et plus gros fichiers
+- Un seul rapport : le diagnostic (Paramètres) contient désormais l'analyse complète du nettoyage. Le bouton « Exporter le
+  rapport » de la page Nettoyage disparaît, et les quatre boutons d'outils sont sur une seule ligne
+- Bilan : aide détaillée pour entrer dans le BIOS (trois méthodes, touches par marque). La fenêtre de redémarrage cite le
+  bon réglage : elle parlait du démarrage sécurisé même pour la virtualisation
+- Bilan : vérification du lissage des polices, avec un bouton pour le régler
+- Mises à jour : une version annoncée par winget mais absente dans la langue installée n'est plus cochée pendant 14 jours
+- Règles winapp2 : les clés de registre sont indiquées comme ignorées volontairement
+- Développement : tests des pages peu couvertes ; tools/release.py vérifie que l'exécutable précédent est fermé avant de
+  demander le mot de passe de la clé
+
 ## 1.5.4
 
 - Mises à jour : bouton « Désinstaller ce logiciel », qui ouvre la bonne ligne du Désinstalleur. Chaque logiciel annoncé

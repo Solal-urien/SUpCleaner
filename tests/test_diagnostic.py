@@ -2,6 +2,8 @@
 import pytest
 
 from supcleaner import startup as st
+from supcleaner.cleaning import engine
+from supcleaner.cleaning.file_rules import FileRule
 from supcleaner.core import registry
 from supcleaner.perf import gamemode as gm, optimizer as opt
 from supcleaner.perf.processes import Proc
@@ -24,7 +26,16 @@ def test_diagnostic_builds(env, monkeypatch):
     from supcleaner.core import diagnostic
     from supcleaner.core.config import Settings
     monkeypatch.setattr(st.ps, "run_json", lambda *a, **k: [])
-    text = diagnostic.build(False, Settings())
+    folder = env[0] / "Jean"; folder.mkdir()
+    (folder / "secret.log").write_bytes(b"x" * 2048)
+    rule = lambda name, admin: FileRule({"id": name, "group": "G", "name": name, "default": False, "admin": admin,
+                                         "targets": [{"path": str(folder)}]}, "Windows")
+    monkeypatch.setattr(engine, "all_rules", lambda **_k: [rule("Journaux", False), rule("Réservée", True)])
+    steps = []
+    text = diagnostic.build(False, Settings(), progress=steps.append)
+    # l'analyse complète du nettoyage en fait partie, même pour une règle décochée ; rien n'est supprimé
+    assert "Espace récupérable : 2.0 Ko" in text and "G › Journaux" in text and "Réservée |" not in text
+    assert any("Journaux" in s for s in steps) and "secret" not in text and (folder / "secret.log").exists()
     assert "## Tests automatiques" in text and "## Démarrage" in text and "## Désinstalleur" in text
     assert str(env[0]) not in text
 

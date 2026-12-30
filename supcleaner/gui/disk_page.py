@@ -17,7 +17,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import cancel_button, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import cancel_button, fill_row, make_table, page_header, selected_data, size_color
 from supcleaner.gui.treemap import TreemapWidget
 
 ROLE = Qt.UserRole
@@ -235,7 +235,7 @@ class DiskPage(QWidget):
         t.setRowCount(len(self.rep.biggest))
         for r, b in enumerate(self.rep.biggest):
             date = datetime.fromtimestamp(b.mtime)
-            fill_row(t, r, [(human_size(b.size), b.size), os.path.basename(b.path), os.path.dirname(b.path),
+            fill_row(t, r, [(human_size(b.size), b.size, size_color(b.size)), os.path.basename(b.path), os.path.dirname(b.path),
                             (f"{date:%d/%m/%Y}", b.mtime)], data=b)
         t.setSortingEnabled(True)
         t.fit()

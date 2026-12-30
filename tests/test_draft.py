@@ -81,6 +81,7 @@ def test_release_ends_with_the_draft_or_the_manual_steps(monkeypatch, capsys, wo
                         ("sign", lambda archive, _v, _k: Path(f"{archive}.sig"))):
         monkeypatch.setattr(release, name, value)
     monkeypatch.setattr(release.build_exe, "main", lambda: 0)
+    monkeypatch.setattr(release.build_exe, "still_open", lambda: "")
     monkeypatch.setattr(draft, "create", create)
     assert release.main([]) == 0
     out = capsys.readouterr().out

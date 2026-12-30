@@ -157,11 +157,47 @@ def recovery_keys(drive: str | None = None) -> list[str]:
     return parse_recovery_keys(stream.decode(r.stdout, stream.OEM))
 
 
+# Vérifié auprès de HP, Microsoft et Asus. Les réglages du BIOS restent en anglais sur beaucoup de PC.
+FIRMWARE_SETTING = {
+    "Démarrage sécurisé": ("Cherchez « Secure Boot » (menu Security, Boot ou System Configuration) et passez-le sur "
+                           "Enabled. Si Windows ne démarre plus, remettez-le sur Disabled."),
+    "Intégrité de la mémoire": ("Cherchez « Virtualization Technology », « VT-x » ou « SVM Mode » et passez-le sur Enabled. "
+                                "Sur un HP : menu Configuration ou System Configuration ; sur un HP professionnel : Security "
+                                "ou Advanced. Sur un Asus : Advanced. De retour dans Windows, activez Sécurité Windows > "
+                                "Sécurité de l'appareil > Isolation du noyau."),
+}
+FIRMWARE_HELP = """\
+Le BIOS (ou UEFI) est le programme de la carte mère, la carte qui relie tous les composants du PC. Il démarre avant Windows.
+
+<b>1. Le plus simple : sans aucune touche</b><br>
+Bouton « Redémarrer dans le BIOS… » de SUpCleaner (droits administrateur). Windows ouvre lui-même le BIOS.
+
+<b>2. Par les Paramètres de Windows</b><br>
+Windows 11 : Paramètres > Système > Récupération. Windows 10 : Paramètres > Mise à jour et sécurité > Récupération.<br>
+Puis « Démarrage avancé » > Redémarrer maintenant > Dépannage > Options avancées > Changer les paramètres du \
+microprogramme UEFI > Redémarrer.
+
+<b>3. Au clavier</b><br>
+Un seul appui ne suffit pas : le PC n'écoute la touche que pendant une seconde ou deux.<br>
+• Éteignez vraiment le PC : maintenez Maj en cliquant sur « Arrêter ».<br>
+• Allumez-le, puis <b>tapotez aussitôt la touche, deux ou trois fois par seconde</b>, jusqu'à l'affichage du menu.<br>
+• Si Windows démarre, c'était trop tard : éteignez et recommencez, en tapotant dès l'allumage.<br>
+• Toujours rien ? Essayez en gardant la touche enfoncée avant même d'allumer (Asus le conseille), ou avec la touche Fn.
+
+<b>HP : tapotez Échap ; quand le menu de démarrage s'affiche, appuyez sur F10.</b><br>
+Acer, Asus, Dell, Samsung, Toshiba : F2. MSI et PC montés : Suppr. Lenovo : F2 ou Fn+F2, F1 sur un PC de bureau, \
+Entrée puis F1 sur un ThinkPad. Surface : bouton volume + maintenu.
+
+<b>Dans le BIOS</b><br>
+Flèches pour se déplacer, Entrée pour modifier, puis F10 pour enregistrer et quitter (sur la plupart des PC). \
+Changez seulement le réglage cherché. Si le disque est chiffré (BitLocker), notez d'abord sa clé de récupération."""
+
+
 def restart_to_firmware() -> None:
     """Redémarre tout de suite et ouvre le BIOS/UEFI, sans touche à presser au bon moment."""
     for _ in range(2):       # la première demande échoue sur certains PC, la seconde passe
         r = stream.run_capture([SHUTDOWN, "/r", "/fw", "/t", "0"], timeout=30)
         if r.returncode == 0:
             return
-    raise RuntimeError(f"Ce PC refuse l'ouverture directe du BIOS (code {r.returncode}). Redémarrez-le et appuyez "
-                       "plusieurs fois sur Échap, F2, F10 ou Suppr dès l'allumage, selon la marque.")
+    raise RuntimeError(f"Ce PC refuse l'ouverture directe du BIOS (code {r.returncode}). Le bouton « Entrer dans "
+                       "le BIOS : aide » donne les deux autres méthodes.")

@@ -12,7 +12,7 @@ from supcleaner import storeapps, uninstaller as un
 from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.gui.common import (BAD, GOOD, MUTED, LazyPage, fill_row, wait_cursor, make_table, page_header, remember_selection, restore_selection,
-                                run_bg, selected_data)
+                                run_bg, selected_data, size_color)
 
 ADVICE_COLOR = {"safe": GOOD, "choice": MUTED, "keep": BAD}
 
@@ -288,6 +288,8 @@ class LeftoverDialog(QDialog):
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
             it.setCheckState(0, Qt.Checked if (l.preselected and after) else Qt.Unchecked)
             it.setData(0, Qt.UserRole, l)
+            if (color := size_color(l.size)) is not None:
+                it.setForeground(2, color)
             self.tree.addTopLevelItem(it)
         v.addWidget(self.tree, 1)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)

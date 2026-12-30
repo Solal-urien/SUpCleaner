@@ -96,12 +96,14 @@ class SoftwarePage(LazyPage):
         self.ups = ups
         t = self.table
         t.setSortingEnabled(False); t.setRowCount(len(ups))
+        tried = sw.load_waiting()
+        wait = [u for u in ups if sw.waiting(u, tried)]
         for r, u in enumerate(ups):
             fill_row(t, r, ["", u.name, u.id, ("inconnue", "", MUTED) if u.unknown else u.version,
-                            (u.available, u.available, GOOD), u.source], data=u)
-            check_cell(t, r, u, checked=not u.unknown and not sw.retired(u))
+                            (u.available, u.available, MUTED if u in wait else GOOD), u.source], data=u)
+            check_cell(t, r, u, checked=not u.unknown and not sw.retired(u) and u not in wait)
         t.setSortingEnabled(True); t.fit()
-        n_unknown = sum(u.unknown for u in ups); n_sure = sum(not u.unknown and not sw.retired(u) for u in ups)
+        n_unknown = sum(u.unknown for u in ups); n_sure = sum(not u.unknown and not sw.retired(u) and u not in wait for u in ups)
         absent = [u.name for u in ups if self.installed is not None and self._match(u) is None]
         n_ign = len(sw.load_ignored())
         after, self._after = self._after, ""
@@ -112,6 +114,9 @@ class SoftwarePage(LazyPage):
                             + (f" {n_unknown} logiciel(s) de version inconnue, non coché(s) : ils sont peut-être déjà à jour. "
                                "En cocher un réinstalle sa dernière version ; « Ignorer ce logiciel » le retire de la "
                                "liste." if n_unknown else "")
+                            + (f" En attente, non coché(s) : {', '.join(u.name for u in wait)}. winget annonce une version qui "
+                               "n'existe pas encore pour la langue ou le type installé ; nouvel essai proposé au bout de "
+                               f"{sw.WAIT_DAYS} jours." if wait else "")
                             + (" Sans droits administrateur, Windows demandera une confirmation pour chaque "
                                "installation." if ups and not self.is_admin else "")
                             + "".join(f" ⚠ « {u.name} » : {sw.RETIRED_WHY}" for u in ups if sw.retired(u))
@@ -211,6 +216,7 @@ class SoftwarePage(LazyPage):
                 code = sw.upgrade(u.id, heard, self.cancel, sw.architecture(u.name), u.unknown)
                 results.append((u, code))
                 progress(f"→ {sw.outcome(u, code, ''.join(said))}")
+                sw.note_result(u, code, "".join(said))
             return results
 
         def done(results) -> None:

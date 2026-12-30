@@ -108,6 +108,8 @@ def main(argv: list[str]) -> int:
             raise ValueError(f"des fichiers ne sont pas encore dans un commit :\n{changed}")
         check_tag(__version__)
         text = draft.notes((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), __version__)
+        if message := build_exe.still_open():        # avant de demander le mot de passe
+            raise ValueError(message)
         key = load_key()                             # avant la création, qui dure quelques minutes
         if code := build_exe.main():
             return code

@@ -12,6 +12,7 @@ import re
 import shutil
 import threading
 from dataclasses import dataclass
+from datetime import date
 from typing import Callable
 
 from supcleaner.core.paths import data_dir
@@ -162,13 +163,54 @@ def set_ignored(pkg_id: str, ignored: bool) -> None:
     _ignored_file().write_text(json.dumps(sorted(ids)), encoding="utf-8")
 
 
+# --- versions annoncées par winget mais pas encore installables (autre langue, autre type) ---
+WAIT_DAYS = 14          # nouvel essai proposé ensuite : l'éditeur a peut-être publié la bonne version
+
+
+def _waiting_file():
+    return data_dir() / "updates_waiting.json"
+
+
+def load_waiting() -> dict[str, list]:
+    """Identifiant -> [version annoncée, date de l'essai]."""
+    try:
+        data = json.loads(_waiting_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, list) and len(v) == 2} if isinstance(data, dict) else {}
+
+
+def note_result(u: Upgrade, code: int, text: str, today: date | None = None) -> None:
+    """Retient qu'une version annoncée n'a pas pu être installée ; l'oublie dès qu'elle l'est."""
+    data = load_waiting()
+    if chosen_version(u, code, text) or _hr(code) == NOT_APPLICABLE:
+        data[u.id] = [u.available, (today or date.today()).isoformat()]
+    elif u.id in data and code in (0, 1641, 3010):
+        del data[u.id]
+    else:
+        return
+    _waiting_file().write_text(json.dumps(data), encoding="utf-8")
+
+
+def waiting(u: Upgrade, data: dict[str, list], today: date | None = None) -> bool:
+    """La version annoncée a déjà été essayée il y a peu, et winget n'avait rien à installer."""
+    known = data.get(u.id)
+    if not known or known[0] != u.available:
+        return False
+    try:
+        return ((today or date.today()) - date.fromisoformat(known[1])).days < WAIT_DAYS
+    except (TypeError, ValueError):
+        return False
+
+
 def _hr(code: int) -> int:
     """Code d'erreur Windows (HRESULT, noté en hexadécimal) tel que le reçoit Python (entier signé)."""
     return code - (1 << 32) if code >= 1 << 31 else code
 
 
+NOT_APPLICABLE = _hr(0x8A15002B)
 # Codes de sortie de winget les plus courants (documentation de winget, APPINSTALLER_CLI_ERROR_*)
-EXIT = {0: "mis à jour", _hr(0x8A15002B): "winget n'a trouvé aucune mise à jour applicable",
+EXIT = {0: "mis à jour", NOT_APPLICABLE: "winget n'a trouvé aucune mise à jour applicable",
         _hr(0x8A150050): "version installée inconnue : non mis à jour", _hr(0x8A150014): "paquet introuvable",
         _hr(0x8A150006): "l'installateur du logiciel a échoué ou a été annulé",
         _hr(0x8A150101): "le logiciel est ouvert : fermez-le puis réessayez",
@@ -177,17 +219,22 @@ EXIT = {0: "mis à jour", _hr(0x8A15002B): "winget n'a trouvé aucune mise à jo
         1641: "terminé, redémarrage lancé", 3010: "terminé, redémarrage nécessaire", -1: "annulé"}
 
 
+def chosen_version(u: Upgrade, code: int, text: str) -> str:
+    """Version réellement installée par winget si ce n'est pas celle qu'il annonçait, sinon vide."""
+    m = re.search(rf"\[{re.escape(u.id)}\] Version (.+?)\s*$", text, re.M)
+    return m[1] if code == 0 and m and m[1] != u.available else ""
+
+
 def outcome(u: Upgrade, code: int, text: str) -> str:
     """Résultat en clair. text : ce que winget a affiché, où figurent la version choisie et le code de l'installateur."""
     if re.search(r":\s*1602\s*$", text, re.M):       # code de Windows Installer : arrêté par l'utilisateur
         return "installation annulée"
-    m = re.search(rf"\[{re.escape(u.id)}\] Version (.+?)\s*$", text, re.M)
-    if code == 0 and m and m[1] != u.available:
-        return (f"mis à jour en {m[1]} seulement : la {u.available} n'est pas encore proposée pour la langue ou le type "
+    if other := chosen_version(u, code, text):
+        return (f"mis à jour en {other} seulement : la {u.available} n'est pas encore proposée pour la langue ou le type "
                 "de ce logiciel")
     return explain(code)
 
 
 def explain(code: int) -> str:
-    code = _hr(code) if code >= 1 << 31 else code   # Windows renvoie le code sans signe
+    code = _hr(code)          # Windows renvoie le code sans signe
     return EXIT.get(code, f"échec (code {code})")

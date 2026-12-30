@@ -16,7 +16,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import cancel_button, page_header
+from supcleaner.gui.common import cancel_button, page_header, size_color
 
 ROLE = Qt.UserRole
 
@@ -157,6 +157,8 @@ class DuplicatesPage(QWidget):
             head.setText(0, f"{len(g.files)} copies {what} « {os.path.basename(ref.path)} »")
             head.setText(2, f"{human_size(g.size)} × {len(g.files)}")
             head.setText(1, f"{human_size(g.wasted)} récupérables")
+            if (color := size_color(g.wasted)) is not None:
+                head.setForeground(1, color)
             head.setToolTip(0, f"Empreinte BLAKE2b : {g.digest}")
             head.setData(0, ROLE + 1, [f.path for f in g.files])
             if self.folder_mode:

@@ -50,14 +50,19 @@ def locked_file(folder: Path) -> Path | None:
     return None
 
 
+def still_open() -> str:
+    """Message si l'exécutable précédent est en cours d'utilisation, sinon vide."""
+    busy = locked_file(ROOT / "dist" / "SUpCleaner")
+    return (f"l'exécutable précédent est encore ouvert ({busy.name} est verrouillé).\n"
+            "Ferme SUpCleaner, ou termine « SUpCleaner » dans le Gestionnaire des tâches (Ctrl+Maj+Échap), "
+            "puis relance cette commande." if busy else "")
+
+
 def main() -> int:
     print(f"SUpCleaner {__version__}, Python {sys.version.split()[0]}")
     build, dist = ROOT / "build", ROOT / "dist"
-    busy = locked_file(dist / "SUpCleaner")
-    if busy:                   # vérifié avant de toucher à quoi que ce soit
-        print(f"ÉCHEC : l'exécutable précédent est encore ouvert ({busy.name} est verrouillé).\n"
-              "Ferme SUpCleaner, ou termine « SUpCleaner » dans le Gestionnaire des tâches (Ctrl+Maj+Échap), "
-              "puis relance cette commande.")
+    if message := still_open():                   # vérifié avant de toucher à quoi que ce soit
+        print(f"ÉCHEC : {message}")
         return 1
     build.mkdir(exist_ok=True)
     (build / "version.txt").write_text(version_text(__version__), encoding="utf-8")

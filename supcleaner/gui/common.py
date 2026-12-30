@@ -18,6 +18,15 @@ WARN = QColor("#e0a040")
 BAD = QColor("#e06c6c")
 GOOD = QColor("#5cb87a")
 
+SIZE_HINT = "Couleur de la taille : rouge dès 1 Go, orange dès 100 Mo, vert en dessous."
+
+
+def size_color(size: float) -> QColor | None:
+    """Couleur d'une place à libérer : plus elle est grande, plus elle saute aux yeux. Rien à libérer : None."""
+    if size <= 0:
+        return None
+    return BAD if size >= 1024 ** 3 else WARN if size >= 100 * 1024 ** 2 else GOOD
+
 
 class SortItem(QTableWidgetItem):
     """Cellule triée selon une clé (ex. taille en octets) plutôt que le texte."""

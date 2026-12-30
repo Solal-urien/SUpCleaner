@@ -91,5 +91,9 @@ def test_nothing_is_built_without_a_key_or_with_unsaved_changes(tmp_path, monkey
     assert release.main([]) == 1 and "commit" in capsys.readouterr().out
     monkeypatch.setattr(release, "uncommitted", lambda: "")
     monkeypatch.setattr(release, "check_tag", lambda _version: None)
+    monkeypatch.setattr(release, "load_key", lambda: pytest.fail("mot de passe demandé trop tôt"))
+    monkeypatch.setattr(release.build_exe, "still_open", lambda: "l'exécutable précédent est encore ouvert")
+    assert release.main([]) == 1 and "encore ouvert" in capsys.readouterr().out
+    monkeypatch.setattr(release.build_exe, "still_open", lambda: "")
     monkeypatch.setattr(release, "load_key", lambda: (_ for _ in ()).throw(ValueError("aucune clé privée")))
     assert release.main([]) == 1 and "aucune clé privée" in capsys.readouterr().out

@@ -1,11 +1,9 @@
 """Onglet Nettoyage : (1) (2) (3) (29)."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QApplication, QFileDialog, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-                               QMessageBox,
-                               QPushButton, QTreeWidget, QTreeWidgetItem,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from supcleaner.cleaning import engine
 from supcleaner.cleaning.base import Context, Rule
@@ -16,13 +14,14 @@ from supcleaner.core import report as report_mod
 from supcleaner.core import textsearch
 from supcleaner.core.models import CleanReport, ScanEntry, human_size
 from supcleaner.gui import workers
-from supcleaner.gui.common import cancel_button
+from supcleaner.gui.common import SIZE_HINT, cancel_button, size_color
 
 ROLE_RULE = Qt.UserRole
 
 
-STEPS_HINT = ("Cochez, analysez pour voir la place occupée, décochez ce que vous voulez garder, puis nettoyez. "
-              "Rien n'est supprimé avant l'étape 3.")
+STEPS_HINT = ("L'analyse mesure tous les éléments, cochés ou non ; seuls les éléments cochés seront supprimés, à l'étape 3. "
+              + SIZE_HINT)
+
 
 class CleanerPage(QWidget):
     cleaned = Signal()  # pour rafraîchir l'historique
@@ -31,10 +30,13 @@ class CleanerPage(QWidget):
         super().__init__()
         self.settings, self.history, self.is_admin = settings, history, is_admin
         self.entries: dict[str, ScanEntry] = {}
-        self.last_scan: list[ScanEntry] = []
+        self.last_scan: list[ScanEntry] = []        # dernière analyse complète, reprise par le rapport de diagnostic
+        self.scan_stats: dict = {}
         self.last_clean: CleanReport | None = None
         self.ctx: Context | None = None
         self.query = ""                 # recherche commune (champ en haut à droite de la fenêtre)
+        self._refresh_sizes = QTimer(self); self._refresh_sizes.setSingleShot(True); self._refresh_sizes.setInterval(0)
+        self._refresh_sizes.timeout.connect(self._show_sizes)
         self._load_rules()
         self._build()
         self._populate()
@@ -62,6 +64,7 @@ class CleanerPage(QWidget):
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Élément", "Taille", "Nombre", "Remarque"])
+        self.tree.headerItem().setToolTip(1, SIZE_HINT)
         self.tree.setAlternatingRowColors(True)
         h = self.tree.header()
         h.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -91,14 +94,11 @@ class CleanerPage(QWidget):
         b_rec.clicked.connect(lambda: self.apply_selection(engine.recommended))
         b_none = QPushButton("Tout décocher")
         b_none.clicked.connect(lambda: self.apply_selection(lambda r: False))
-        step("1. Choisir", b_rec, b_none)
         self.btn_scan = QPushButton("Analyser")
-        self.btn_scan.setToolTip("Mesure ce qui peut être libéré. Ne supprime rien.")
+        self.btn_scan.setToolTip("Mesure la place que prend chaque élément, coché ou non. Ne supprime rien.")
         self.btn_scan.clicked.connect(self.start_scan)
-        self.btn_report = QPushButton("Exporter le rapport"); self.btn_report.setEnabled(False)
-        self.btn_report.setToolTip("Statistiques anonymisées de la dernière analyse (sans chemins ni noms de fichiers)")
-        self.btn_report.clicked.connect(self.export_report)
-        step("2. Analyser (ne supprime rien)", self.btn_scan, self.btn_report)
+        step("1. Analyser (ne supprime rien)", self.btn_scan)
+        step("2. Choisir", b_rec, b_none)
         self.btn_clean = QPushButton()
         self.btn_clean.clicked.connect(self.start_clean)
         step("3. Nettoyer (supprime)", self.btn_clean)
@@ -200,6 +200,8 @@ class CleanerPage(QWidget):
         n = len(self.checked_rules())
         self.summary.setText(f"{n} règle(s) cochée(s).")
         self._update_clean_button()
+        if self.entries:
+            self._show_sizes()
 
     def checked_rules(self) -> list[Rule]:
         return [self.rule_by_id[it.data(0, ROLE_RULE)] for it in self._rule_items()
@@ -212,10 +214,13 @@ class CleanerPage(QWidget):
             self.settings.set_rule_checked(rid, item.checkState(0) == Qt.Checked, r.default)
             self.settings.save()
             self._update_clean_button()
+            if self.entries and not self._refresh_sizes.isActive():
+                self._refresh_sizes.start()          # une seule fois quand un groupe coche toutes ses règles
 
     def _to_clean(self) -> list[ScanEntry]:
-        """Résultats de l'analyse dont la case est toujours cochée."""
+        """Résultats de l'analyse dont la case est cochée ; les fichiers communs vont d'abord à ces règles."""
         checked = {r.id for r in self.checked_rules()}
+        engine.allot(list(self.entries.values()), checked)
         return [e for rid, e in self.entries.items() if rid in checked and e.count and not e.skipped_reason]
 
     def _update_clean_button(self, busy: bool = False) -> None:
@@ -234,20 +239,18 @@ class CleanerPage(QWidget):
                 b.style().unpolish(b); b.style().polish(b)
         new = [r for r in self.checked_rules() if r.id not in self.entries] if self.entries and not busy else []
         if new:
-            self.status.setText(f"{len(new)} case(s) cochée(s) depuis l'analyse : relancez-la pour les inclure.")
+            self.status.setText(f"{len(new)} élément(s) coché(s) sans avoir été analysé(s) (analyse interrompue) : "
+                                "relancez l'analyse pour les inclure.")
 
     def _busy(self, on: bool) -> None:
         self.btn_cancel.setVisible(on)
         self.btn_scan.setEnabled(not on); self.tree.setEnabled(not on)
         self._update_clean_button(busy=on)
-        self.btn_report.setEnabled(not on and bool(self.last_scan))
 
     # ------------------------------------------------------------- Analyse
     def start_scan(self) -> None:
-        rules = self.checked_rules()
-        if not rules:
-            self.summary.setText("Aucun élément coché.")
-            return
+        """Analyse tout ce qui peut l'être, coché ou non. Les cases ne servent qu'au nettoyage."""
+        rules = [self.rule_by_id[it.data(0, ROLE_RULE)] for it in self._rule_items() if not it.isDisabled()]
         self.entries.clear()
         self.ctx = Context(self.settings, self.is_admin)
         self._busy(True)
@@ -257,52 +260,52 @@ class CleanerPage(QWidget):
 
     def _scan_done(self, entries: list[ScanEntry]) -> None:
         self.entries = {e.rule_id: e for e in entries}
-        self.last_scan = entries
+        cancelled = self.ctx.cancel.is_set()
+        self.last_scan = [] if cancelled else entries
         self.last_clean = None
-        self.scan_stats = report_mod.collect_stats(entries)
-        self.btn_report.setEnabled(True)
+        self.scan_stats = report_mod.collect_stats(self.last_scan)
         for it in self._rule_items():
             e = self.entries.get(it.data(0, ROLE_RULE))
-            if e is None:
-                for c in (1, 2):
-                    it.setText(c, "")
-                continue
-            it.setText(1, human_size(e.bytes) if e.bytes else "")
-            it.setText(2, str(e.count) if e.count else "")
-            if e.skipped_reason or e.note:
+            if e is not None and (e.skipped_reason or e.note):
                 it.setText(3, e.skipped_reason or e.note)
-        self._sum_parents()
-        total = sum(e.bytes for e in entries if not e.skipped_reason)
-        n = sum(e.count for e in entries if not e.skipped_reason)
-        self.summary.setText(f"{human_size(total)} récupérables, {n} éléments.")
-        self.status.setText("Analyse annulée." if self.ctx.cancel.is_set()
-                            else "Analyse terminée, rien n'a été supprimé. Décochez ce que vous voulez garder, puis "
-                                 "cliquez sur « Nettoyer ».")
+        self.status.setText("Analyse annulée." if cancelled else
+                            "Analyse terminée, rien n'a été supprimé. Cochez ce que vous voulez supprimer, puis "
+                            "cliquez sur « Nettoyer ».")
         self._busy(False)
+        self._show_sizes()
         self._offer_close_browsers(entries)
 
-    def _sum_parents(self) -> None:
-        """Totaux sur les lignes de groupe et de section (utile quand elles sont repliées)."""
+    def _show_sizes(self) -> None:
+        """Taille et nombre de chaque ligne, et leurs totaux sur les groupes et les sections."""
         def walk(item: QTreeWidgetItem | None) -> tuple[int, int]:
             if item is None:
                 return 0, 0
+            b = n = 0
             rid = item.data(0, ROLE_RULE)
             if rid:
                 e = self.entries.get(rid)
-                return (e.bytes, e.count) if e and not e.skipped_reason else (0, 0)
-            b = n = 0
+                if e is not None and not e.skipped_reason:
+                    b, n = e.bytes, e.count
             for i in range(item.childCount()):
                 cb, cn = walk(item.child(i))
                 b += cb; n += cn
             item.setText(1, human_size(b) if b else "")
             item.setText(2, str(n) if n else "")
+            item.setData(1, Qt.ForegroundRole, size_color(b))
             return b, n
-        for i in range(self.tree.topLevelItemCount()):
-            walk(self.tree.topLevelItem(i))
+        total = [walk(self.tree.topLevelItem(i)) for i in range(self.tree.topLevelItemCount())]
+        if self.entries:
+            chosen = self._to_clean()
+            self.summary.setText(f"{human_size(sum(b for b, _ in total))} récupérables au total, dont "
+                                 f"{human_size(sum(e.bytes for e in chosen))} dans les éléments cochés. {SIZE_HINT}")
 
     def _offer_close_browsers(self, entries: list[ScanEntry]) -> None:
+        """Seulement pour les règles cochées : inutile de fermer un navigateur que l'on ne nettoie pas."""
         blocked: dict[str, list[str]] = {}
+        checked = {r.id for r in self.checked_rules()}
         for e in entries:
+            if e.rule_id not in checked:
+                continue
             r = self.rule_by_id[e.rule_id]
             reason = e.skipped_reason
             if reason and r.processes and ("ouvert" in reason or "exécution" in reason):
@@ -374,10 +377,7 @@ class CleanerPage(QWidget):
         for it in self._rule_items():
             if not it.text(3).startswith("⚠") and not it.isDisabled():
                 it.setText(3, "")
-            it.setText(1, ""); it.setText(2, "")
-            p = it.parent()
-            while p is not None:
-                p.setText(1, ""); p.setText(2, ""); p = p.parent()
+        self._show_sizes()
         self.cleaned.emit()
 
     def _confirm_sensitive(self, entries: list[ScanEntry]) -> list[ScanEntry] | None:
@@ -409,24 +409,6 @@ class CleanerPage(QWidget):
                     it.setCheckState(0, Qt.Unchecked)
             return [e for e in entries if e.rule_id not in ids]
         return None
-
-    # ------------------------------------------------------------- Rapport
-    def export_report(self) -> None:
-        if not self.last_scan:
-            return
-        text = report_mod.build(self.last_scan, self.rule_by_id, self.settings, self.is_admin,
-                                self.last_clean, stats=self.scan_stats)
-        from datetime import datetime
-        from pathlib import Path
-        default = Path.home() / "Documents" / f"SUpCleaner-rapport-{datetime.now():%Y%m%d-%H%M}.md"
-        path, _ = QFileDialog.getSaveFileName(self, "Exporter le rapport", str(default),
-                                              "Markdown (*.md);;Texte (*.txt)")
-        QApplication.clipboard().setText(text)
-        if path:
-            Path(path).write_text(text, encoding="utf-8")
-            self.status.setText(f"Rapport enregistré ({Path(path).name}) et copié dans le presse-papiers.")
-        else:
-            self.status.setText("Rapport copié dans le presse-papiers.")
 
     def _failed(self, msg: str) -> None:
         self._busy(False)

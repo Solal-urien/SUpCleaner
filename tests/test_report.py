@@ -38,14 +38,15 @@ def test_report_never_contains_a_path_or_a_name(tmp_path):
     full = ScanEntry("r1", "Règle r1", "Windows")
     full.add(secret, 5000)
     skipped = ScanEntry("r2", "Règle r2", "Windows", skipped_reason=f"Verrouillé : {secret}")
-    rules = {k: SimpleNamespace(section="Windows", label=f"Règle {k}", origin="intégrée") for k in ("r1", "r2")}
+    rules = {k: SimpleNamespace(section="Windows", label=f"Règle {k}", origin="intégrée", default=k == "r1") for k in ("r1", "r2")}
     done = CleanReport(simulated=False, files_deleted=1, bytes_freed=5000,
                        errors=[f"{secret} : utilisé par un autre programme", f"échec : {secret}"])
     done.per_rule["Règle r1"] = 5000
     settings = Settings(cookie_whitelist=["banque-secrete.example"])
-    text = report.build([full, skipped], rules, settings, True, done)
+    text = report.build([full, skipped], rules, settings, done)
     for private in ("Jean", "Dupont", "impots", str(tmp_path), "banque-secrete"):
         assert private not in text
     assert "30 j à 1 an : 1" in text and "4 à 100 Ko : 1" in text and ".pdf : 1" in text
     assert "(motif masqué)" in text and "utilisé par un autre programme" in text
+    assert "| Règle r1 | intégrée | oui |" in text and "| Règle r2 | intégrée |  |" in text
     assert "liste blanche de cookies : 1" in text and "Fichiers ignorés : 2" in text

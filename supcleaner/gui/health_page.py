@@ -96,7 +96,11 @@ class HealthPage(QWidget):
         self.detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
         bl.addWidget(self.detail, 1)
         self.btn_fix = QPushButton(); self.btn_fix.hide(); self.btn_fix.clicked.connect(self._fix)
-        bl.addWidget(self.btn_fix, 0, Qt.AlignTop)
+        side = QVBoxLayout(); side.addWidget(self.btn_fix)
+        self.btn_bios = QPushButton("Entrer dans le BIOS : aide"); self.btn_bios.hide()
+        self.btn_bios.clicked.connect(self._firmware_help)
+        side.addWidget(self.btn_bios); side.addStretch()
+        bl.addLayout(side)
         lay.addWidget(box)
 
         # Réparation (affichée pendant et après)
@@ -189,8 +193,9 @@ class HealthPage(QWidget):
         c = item.data(0, Qt.UserRole) if item is not None else None
         if not isinstance(c, health.Check):
             self.detail.setText("Sélectionnez une ligne pour savoir ce qui est vérifié et quoi faire.")
-            self.btn_fix.hide()
+            self.btn_fix.hide(); self.btn_bios.hide()
             return
+        self.btn_bios.setVisible(c.fix == "firmware")
         parts = [f"<b>{c.name}</b> : {health.LABEL[c.level].lower()}"]
         if c.about:
             parts.append(c.about)
@@ -222,19 +227,37 @@ class HealthPage(QWidget):
             self._show_key()
         elif target in ("fast_on", "fast_off"):
             self._set_fast(target == "fast_on")
-
+        elif target == "cleartype":
+            sysbin.launch([sysbin.CTTUNE])
         elif target == "firmware":
             self._open_firmware()
 
     # ----------------------------------------------------------------- BIOS/UEFI
+    def _firmware_setting(self) -> str:
+        """Ce qu'il faut chercher dans le BIOS pour la vérification sélectionnée."""
+        it = self.tree.currentItem()
+        c = it.data(0, Qt.UserRole) if it is not None else None
+        return repair.FIRMWARE_SETTING.get(getattr(c, "name", ""), "")
+
+    def _firmware_help(self) -> None:
+        text = repair.FIRMWARE_HELP.replace("\n\n", "<br><br>")
+        if setting := self._firmware_setting():
+            text += f"<br><br><b>Le réglage à changer</b><br>{setting}"
+        box = QMessageBox(QMessageBox.Information, "Entrer dans le BIOS", text, parent=self)
+        box.setTextFormat(Qt.RichText)
+        box.setStyleSheet("QLabel#qt_msgbox_label { min-width: 680px; }")     # sinon trop haute pour un portable
+        box.setTextInteractionFlags(Qt.TextSelectableByMouse)      # à copier ou à photographier avant de redémarrer
+        box.exec()
+
     def _open_firmware(self) -> None:
         if QMessageBox.question(
                 self, "Redémarrer dans le BIOS",
                 "Le PC va redémarrer tout de suite et ouvrir le BIOS/UEFI. Enregistrez votre travail.\n\n"
                 "• Si le disque est chiffré (BitLocker), Windows peut demander sa clé de récupération ensuite : "
                 "notez-la avant, hors de ce PC.\n"
-                "• Cherchez « Secure Boot », passez-le sur Enabled, puis enregistrez (souvent F10).\n"
-                "• Ne changez rien d'autre. Si Windows ne démarre plus, remettez Secure Boot sur Disabled.\n\n"
+                f"• {self._firmware_setting()}\n"
+                "• Ne changez rien d'autre, puis enregistrez et quittez (F10 sur la plupart des PC).\n"
+                "• Photographiez cette fenêtre : elle ne sera plus visible.\n\n"
                 "Redémarrer maintenant ?") != QMessageBox.Yes:
             return
         workers.start(self, repair.restart_to_firmware,

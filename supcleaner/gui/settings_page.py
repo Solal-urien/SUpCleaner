@@ -117,7 +117,8 @@ class SettingsPage(QWidget):
         g = QGroupBox("Outils"); v = QVBoxLayout(g)
         row = QHBoxLayout()
         self.btn_diag = QPushButton("Rapport de diagnostic…")
-        self.btn_diag.setToolTip("État de tous les modules, tests automatiques et erreurs récentes (anonymisé)")
+        self.btn_diag.setToolTip("Analyse complète du nettoyage, état de tous les modules, tests automatiques et erreurs "
+                                 "récentes (anonymisé). Ne supprime rien.")
         self.btn_diag.clicked.connect(self._diagnostic)
         b_desk = QPushButton("Créer un raccourci sur le Bureau")
         b_desk.clicked.connect(lambda: self._shortcut("Desktop"))
@@ -129,11 +130,9 @@ class SettingsPage(QWidget):
         self._pin_request: taskbar.PinRequest | None = None
         self._pin_timer = QTimer(self); self._pin_timer.setInterval(500)
         self._pin_timer.timeout.connect(self._pin_poll)
-        row.addWidget(self.btn_diag); row.addStretch(); v.addLayout(row)
-        row = QHBoxLayout()
         for b in (b_desk, b_menu, self.btn_pin):
             row.addWidget(b)
-        row.addStretch(); v.addLayout(row)
+        row.addStretch(); row.addWidget(self.btn_diag); v.addLayout(row)
         self.tools_status = QLabel(); self.tools_status.setObjectName("muted"); self.tools_status.setWordWrap(True)
         v.addWidget(self.tools_status)
         lay.insertWidget(1, g)  # en tête de page, juste sous le titre
@@ -252,10 +251,10 @@ class SettingsPage(QWidget):
     def _diagnostic(self) -> None:
         from supcleaner.core import diagnostic
         self.btn_diag.setEnabled(False)
-        self.tools_status.setText("Diagnostic en cours (vérification de chaque module, environ 10 à 30 s)…")
+        self.tools_status.setText("Diagnostic en cours (analyse du nettoyage, puis de chaque module : une à deux minutes)…")
         cleaner = getattr(self, "cleaner_page", None)
-        workers.start(self, diagnostic.build, self.is_admin, self.s, cleaner,
-                      on_done=self._diag_done, on_error=self._diag_failed)
+        workers.start(self, diagnostic.build, self.is_admin, self.s, cleaner, pass_progress=True,
+                      on_progress=self.tools_status.setText, on_done=self._diag_done, on_error=self._diag_failed)
 
     def _diag_done(self, text: str) -> None:
         from datetime import datetime

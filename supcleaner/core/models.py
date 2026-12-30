@@ -19,8 +19,10 @@ class ScanEntry:
     items: int = 0
     note: str = ""
     skipped_reason: str = ""  # ex. « Chrome est ouvert »
-    overlap_files: int = 0     # fichiers déjà comptés par une règle précédente
+    overlap_files: int = 0     # fichiers comptés dans une autre règle
     overlap_bytes: int = 0
+    shared: list[tuple[str, Path, int]] = field(default_factory=list)   # fichiers visés aussi par d'autres règles
+    own: int = 0               # nombre de fichiers propres à la règle, au début de `files`
 
     @property
     def count(self) -> int:

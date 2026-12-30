@@ -53,6 +53,7 @@ FIXES = {
     "encryption": ("Ouvrir « Chiffrement de l'appareil »", "uri:ms-settings:deviceencryption"),
     "recovery_key": ("Afficher la clé de récupération", "recovery_key"),
     "firmware": ("Redémarrer dans le BIOS…", "firmware"),
+    "cleartype": ("Régler ClearType…", "cleartype"),
     "uac": ("Ouvrir les réglages du contrôle de compte", "uac"),
     "windowsupdate": ("Ouvrir Windows Update", "uri:ms-settings:windowsupdate"),
     "storagesense": ("Ouvrir l'Assistant Stockage", "uri:ms-settings:storagesense"),
@@ -108,6 +109,8 @@ $o.Wu=T { $r=(New-Object -ComObject Microsoft.Update.AutoUpdate).Results
 $o.Os=T { $c=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
   [pscustomobject]@{Display="$($c.DisplayVersion)"; Build="$($c.CurrentBuild)"; Ubr=$c.UBR; Edition="$($c.EditionID)"} }
 $o.Sense=T { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy' -ErrorAction Stop).'01' }
+$o.Font=T { $f=Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction Stop
+  [pscustomobject]@{On="$($f.FontSmoothing)"; Type="$($f.FontSmoothingType)"} }
 $o.Image=T { "$((Repair-WindowsImage -Online -CheckHealth -ErrorAction Stop).ImageHealthState)" }
 """ + win11.SCRIPT + "[pscustomobject]$o\n"
 
@@ -434,9 +437,11 @@ def update_checks(d: dict, now: datetime, is_admin: bool = True) -> list[Check]:
     return out
 
 
-def software_check(upgrades: list, ignored: set[str]) -> Check:
+def software_check(upgrades: list, ignored: set[str], tried: dict | None = None) -> Check:
     kept = [u for u in upgrades if getattr(u, "id", "") not in ignored]
-    from supcleaner.updates.software import retired
+    from supcleaner.updates.software import retired, waiting
+    late = [u for u in kept if tried and waiting(u, tried)]          # version pas encore publiée dans cette langue
+    kept = [u for u in kept if u not in late]
     gone = [u for u in kept if retired(u)]
     kept = [u for u in kept if not retired(u)]
     todo = [u for u in kept if not getattr(u, "unknown", False)]       # version illisible : peut-être déjà à jour
@@ -447,7 +452,8 @@ def software_check(upgrades: list, ignored: set[str]) -> Check:
                      "Un logiciel abandonné ne reçoit plus de correctifs : désinstallez-le depuis la page « Mises à jour "
                      "des logiciels ».", about, WINDOWS, "software")
     if not todo:
-        notes = [f"{n} {what}" for n, what in ((len(upgrades) - len(kept) - len(gone), "ignoré(s)"),
+        notes = [f"{n} {what}" for n, what in ((len(upgrades) - len(kept) - len(gone) - len(late), "ignoré(s)"),
+                                               (len(late), "en attente de version dans leur langue"),
                                                (len(kept), "de version inconnue")) if n]
         return Check("Mises à jour", "Logiciels", "ok", "tous à jour" + (f" ({', '.join(notes)})" if notes else ""),
                      about=about, basis=WINDOWS)
@@ -610,6 +616,20 @@ def storage_sense_check(value) -> Check:
                  "" if on else "storagesense")
 
 
+def font_check(font) -> Check:
+    about = ("Le lissage des polices (ClearType) adoucit le bord des lettres. Sans lui, le texte paraît en escalier dans tous "
+             "les programmes.")
+    name = "Lissage des polices"
+    if not isinstance(font, dict) or font.get("On") in (None, ""):
+        return Check("Windows", name, "unknown", "réglage illisible", about=about, basis=WINDOWS)
+    if str(font["On"]) == "0":
+        return Check("Windows", name, "warn", "désactivé",
+                     "Ouvrez l'outil de Windows, cochez « Activer ClearType », puis suivez les étapes jusqu'à la fin.",
+                     about, WINDOWS, "cleartype")
+    return Check("Windows", name, "ok", "activé (ClearType)" if str(font.get("Type")) == "2" else "activé (standard)",
+                 about=about, basis=WINDOWS)
+
+
 def temp_check(size: int | None, partial: bool = False) -> Check:
     about = ("Fichiers laissés par les installations et les programmes dans les dossiers temporaires ; "
              "ils peuvent être supprimés sans risque.")
@@ -763,7 +783,8 @@ def collect(is_admin: bool, progress: Callable[[str], None] | None = None,
         "startup": ("programmes au démarrage", lambda: startup.collect(with_signatures=False)[0]),
         "drivers": ("pilotes", drivers.problems),
         "optional": ("pilotes facultatifs de Windows Update", drivers.available_updates),
-        "software": ("logiciels à mettre à jour", lambda: (software.list_upgrades(), software.load_ignored())),
+        "software": ("logiciels à mettre à jour", lambda: (software.list_upgrades(), software.load_ignored(),
+                                                                     software.load_waiting())),
         "restore": ("points de restauration", lambda: (restore.status(), restore.list_points()) if is_admin else (None, [])),
         "pitr": ("restauration à un instant donné", lambda: pitr.status(is_admin)),
         "privacy": ("réglages de confidentialité", privacy.reverted),
@@ -794,11 +815,11 @@ def build(raw: dict, errors: dict, is_admin: bool, now: datetime) -> list[Check]
         out += update_checks(w, now, is_admin)
         out.append(image_check(w.get("Image") or None, is_admin))
         out.append(storage_sense_check(w.get("Sense")))
+        out.append(font_check(w.get("Font")))
     else:
         out.append(_unknown("Sécurité", "Sécurité de Windows", errors.get("windows", "?")))
     if "software" in raw:
-        ups, ign = raw["software"]
-        out.append(software_check(ups, ign))
+        out.append(software_check(*raw["software"]))
     else:
         out.append(_unknown("Mises à jour", "Logiciels", errors.get("software", "?")))
     out.append(drivers_check(raw["drivers"]) if "drivers" in raw

@@ -11,7 +11,7 @@ from supcleaner.core.history import History
 from supcleaner.core.models import CleanReport, human_size
 from supcleaner.core.sysbin import show_in_explorer
 from supcleaner.gui import workers
-from supcleaner.gui.common import BAD, GOOD, WARN, LazyPage, fill_row, make_table, page_header, selected_data
+from supcleaner.gui.common import BAD, GOOD, WARN, LazyPage, fill_row, make_table, page_header, selected_data, size_color
 
 LEVEL = {"élevée": (0, GOOD), "moyenne": (1, WARN), "faible": (2, BAD)}
 
@@ -68,7 +68,7 @@ class OrphansPage(LazyPage):
             rank, color = LEVEL.get(o.confidence, (3, None))
             mod = datetime.fromtimestamp(o.modified).strftime("%d/%m/%Y") if o.modified else ""
             fill_row(t, r, [(o.confidence, rank, color), o.kind, o.name, o.base,
-                            (human_size(o.size) if o.kind == "Dossier" else "", o.size),
+                            (human_size(o.size) if o.kind == "Dossier" else "", o.size, size_color(o.size)),
                             (str(o.files) if o.kind == "Dossier" else "", o.files), (mod, o.modified), o.reason],
                      data=o.path)
             t.item(r, 2).setToolTip(o.path)

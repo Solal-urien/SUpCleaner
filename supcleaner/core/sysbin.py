@@ -33,6 +33,7 @@ DFRGUI = os.path.join(SYS32, "dfrgui.exe")      # fenêtre « Optimiser les lect
 POWERCFG = os.path.join(SYS32, "powercfg.exe")
 SHUTDOWN = os.path.join(SYS32, "shutdown.exe")
 MMC = os.path.join(SYS32, "mmc.exe")
+CTTUNE = os.path.join(SYS32, "cttune.exe")      # réglage du lissage des polices (ClearType)
 UAC_SETTINGS = os.path.join(SYS32, "UserAccountControlSettings.exe")   # réglage du contrôle de compte
 
 

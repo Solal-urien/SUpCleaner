@@ -124,6 +124,35 @@ def test_unknown_version_needs_an_explicit_choice(monkeypatch, tmp_path):
     app.processEvents()
 
 
+def test_a_version_missing_in_this_language_is_no_longer_ticked(monkeypatch, tmp_path):
+    from datetime import date, timedelta
+    from PySide6.QtWidgets import QApplication
+    from supcleaner.gui.common import checked_data
+    from supcleaner.gui.updates_pages import SoftwarePage
+    monkeypatch.setattr(sw, "data_dir", lambda: tmp_path)
+    rar = sw.Upgrade("WinRAR", "RARLab.WinRAR", "7.01.0", "7.30.0", "winget")
+    day = date(2026, 12, 30)
+    sw.note_result(rar, 1602, "", day)                                   # simple échec : rien à retenir
+    assert sw.load_waiting() == {}
+    sw.note_result(rar, 0, "Trouvé WinRAR [RARLab.WinRAR] Version 7.23.0\n", day)
+    tried = sw.load_waiting()
+    assert sw.waiting(rar, tried, day) and sw.waiting(rar, tried, day + timedelta(13))
+    assert not sw.waiting(rar, tried, day + timedelta(14))               # nouvel essai proposé
+    assert not sw.waiting(sw.Upgrade("WinRAR", rar.id, "7.23.0", "7.31.0", "winget"), tried, day)
+    assert not sw.waiting(rar, {rar.id: ["7.30.0", None]}, day)
+    sw.note_result(rar, 0, "", day)                                      # installée : oubliée
+    assert sw.load_waiting() == {}
+    sw.note_result(rar, 0x8A15002B, "")                                  # rien d'applicable
+    app = QApplication.instance() or QApplication([])
+    page = SoftwarePage(True)
+    page._fill([rar, sw.Upgrade("Zoom", "Zoom.Zoom", "7.2", "7.3", "winget")])
+    assert [u.id for u in checked_data(page.table)] == ["Zoom.Zoom"]
+    assert page.status.text().startswith("1 mise(s) à jour") and "En attente, non coché(s) : WinRAR" in page.status.text()
+    page.deleteLater(); app.processEvents()
+    (tmp_path / "updates_waiting.json").write_text("[1]", encoding="utf-8")
+    assert sw.load_waiting() == {}
+
+
 def test_outcome_tells_what_was_really_installed():
     """Cas réels : WinRAR 7.30 annoncé alors que la version française s'arrête à la 7.23 ; Foxit interrompu."""
     rar = sw.Upgrade("WinRAR 7.01 (64-bit)", "RARLab.WinRAR", "7.01.0", "7.30.0", "winget")

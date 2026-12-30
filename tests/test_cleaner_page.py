@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from supcleaner.core.config import Settings
+from supcleaner.core.models import CleanReport
 
 
 @pytest.fixture
@@ -45,9 +46,8 @@ def test_three_steps(page, monkeypatch):
     page.btn_scan.click()
     assert (page.folder / "Alpha" / "f").exists()                        # analyser ne supprime rien
     assert page.btn_clean.isEnabled() and "2.9 Ko" in page.btn_clean.text() and page.btn_scan.objectName() == ""
-    tick(page, "Beta", True)
-    assert "relancez" in page.status.text() and "2.9 Ko" in page.btn_clean.text()
-    page.btn_scan.click()
+    assert "3.9 Ko récupérables au total, dont 2.9 Ko" in page.summary.text()          # Beta, décochée, est mesurée aussi
+    tick(page, "Beta", True)                                             # cocher suffit, sans nouvelle analyse
     assert "3.9 Ko" in page.btn_clean.text()
     tick(page, "Alpha", False)                                           # décocher suffit, sans nouvelle analyse
     assert "1000 o" in page.btn_clean.text()
@@ -59,6 +59,56 @@ def test_three_steps(page, monkeypatch):
     assert (page.folder / "Alpha" / "f").exists() and not (page.folder / "Beta" / "f").exists()
     assert not page.btn_clean.isEnabled() and page.btn_clean.text() == "Nettoyer"
     assert page.history.total_freed() == 1000
+
+
+def test_common_files_go_to_the_ticked_rule(tmp_path):
+    """Tout est analysé : une règle décochée ne doit pas garder pour elle un fichier qu'une règle cochée supprime."""
+    from supcleaner.cleaning import engine
+    from supcleaner.core.models import ScanEntry
+    both, only = tmp_path / "commun", tmp_path / "seul"
+    a, b, c = (ScanEntry(n, n, "Windows") for n in "abc")
+    a.add(both, 10); a.add(only, 5); b.add(both, 10); c.add(both, 10)
+    engine.dedupe([a, b, c])
+    assert (a.bytes, b.bytes, c.bytes) == (15, 0, 0) and b.overlap_files == 1 and b.overlap_bytes == 10
+    engine.allot([a, b, c], {"b", "c"})
+    assert (a.files, b.files, c.files) == ([only], [both], []) and (a.bytes, b.bytes, a.overlap_bytes) == (5, 10, 10)
+    engine.allot([a, b, c], {"a", "b"})
+    assert (a.files, b.files) == ([only, both], []) and (a.sizes, a.bytes, a.overlap_files) == ([5, 10], 15, 0)
+
+
+def test_open_browser_matters_only_if_ticked(page, monkeypatch):
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.No)
+    beta = page.rule_by_id["Beta"]
+    monkeypatch.setattr(beta, "processes", ["navigateur.exe"], raising=False)
+    monkeypatch.setattr(beta, "scan", lambda ctx: SimpleNamespace(
+        rule_id="Beta", skipped_reason="navigateur.exe est ouvert", note="", files=[], sizes=[], bytes=0, count=0, shared=[]))
+    page.btn_scan.click()
+    assert not asked
+    tick(page, "Beta", True)
+    page.btn_scan.click()
+    assert len(asked) == 1 and "fermer" in asked[0]
+
+
+def test_sizes_are_coloured_by_space_to_free(page):
+    from supcleaner.gui.common import BAD, GOOD, WARN, size_color
+    mb = 1024 ** 2
+    assert [size_color(n) for n in (0, 1, 100 * mb - 1, 100 * mb, 1024 * mb - 1, 1024 * mb)] \
+        == [None, GOOD, GOOD, WARN, WARN, BAD]
+    page.btn_scan.click()
+    colors = {i.text(0): i.foreground(1).color().name() for i in page._rule_items() if i.text(1)}
+    assert colors == {"Alpha": GOOD.name(), "Beta": GOOD.name()}          # « Vide » n'a ni taille ni couleur
+    page._clean_done(CleanReport(simulated=False))
+    assert not [i for i in page._rule_items() if i.text(1)] and page.last_clean is not None
+
+
+def test_a_cancelled_scan_is_not_used_by_the_diagnostic(page):
+    page.start_scan()
+    assert len(page.last_scan) == 3
+    page.ctx.cancel.set()
+    page._scan_done(list(page.entries.values())[:1])
+    tick(page, "Beta", True)
+    assert page.last_scan == [] and "relancez" in page.status.text()
 
 
 def test_confirmation_defaults_to_cancel(page, monkeypatch):

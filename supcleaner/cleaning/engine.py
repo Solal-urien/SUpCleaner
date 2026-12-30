@@ -1,8 +1,11 @@
 """Orchestration : charge les règles, analyse, nettoie, enregistre l'historique."""
 from __future__ import annotations
 
+import os
 import re
 import time
+from collections import Counter
+from collections.abc import Container
 
 import psutil
 
@@ -68,27 +71,45 @@ def scan(rules: list[Rule], ctx: Context) -> list[ScanEntry]:
     return results
 
 
-def dedupe(entries: list[ScanEntry]) -> None:
-    """Un fichier visé par plusieurs règles n'est gardé que dans la première.
+def _file_key(path) -> str:
+    return os.path.normcase(str(path))
 
-    Les règles intégrées passent avant winapp2 : elles « gagnent » les fichiers communs.
-    """
-    import os
-    claimed: set[str] = set()
+
+def dedupe(entries: list[ScanEntry]) -> None:
+    """Un fichier visé par plusieurs règles n'est gardé que dans la première (voir allot pour la suite)."""
+    seen = Counter(_file_key(f) for e in entries for f in e.files)
     for e in entries:
         if not e.files:
             continue
-        keep_f, keep_s = [], []
+        own: list = []
+        sizes: list[int] = []
         for f, size in zip(e.files, e.sizes or [0] * len(e.files)):
-            key = os.path.normcase(str(f))
-            if key in claimed:
-                e.overlap_files += 1
-                e.overlap_bytes += size
-                continue
-            claimed.add(key)
-            keep_f.append(f); keep_s.append(size)
-        e.files, e.sizes = keep_f, keep_s
-        e.bytes = sum(keep_s)
+            key = _file_key(f)
+            if seen[key] > 1:
+                e.shared.append((key, f, size))
+            else:
+                own.append(f); sizes.append(size)
+        e.files, e.sizes, e.own = own, sizes, len(own)
+        e.bytes = sum(sizes)
+    allot(entries, ())
+
+
+def allot(entries: list[ScanEntry], checked: Container[str]) -> None:
+    """Attribue chaque fichier commun à une seule règle : d'abord les règles cochées, puis dans l'ordre d'analyse.
+
+    L'analyse porte sur toutes les règles : sans cela, une règle décochée pourrait garder pour elle un fichier
+    qu'une règle cochée doit supprimer.
+    """
+    claimed: set[str] = set()
+    for e in sorted((e for e in entries if e.shared), key=lambda e: e.rule_id not in checked):
+        del e.files[e.own:], e.sizes[e.own:]
+        for key, f, size in e.shared:
+            if key not in claimed:
+                claimed.add(key)
+                e.files.append(f); e.sizes.append(size)
+        e.overlap_files = e.own + len(e.shared) - len(e.files)
+        e.bytes = sum(e.sizes)
+        e.overlap_bytes = sum(size for _, _, size in e.shared) - sum(e.sizes[e.own:])
 
 
 def clean(rules: list[Rule], entries: list[ScanEntry], ctx: Context,

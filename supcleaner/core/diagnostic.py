@@ -1,17 +1,20 @@
 """Rapport de diagnostic global : état de chaque module, tests automatiques, journal.
 
-Anonymisé comme le rapport d'analyse : uniquement des comptes, des états et des
+Anonymisé : uniquement des comptes, des états et des
 messages d'erreur débarrassés des chemins, du nom d'utilisateur et du nom du PC.
 """
 from __future__ import annotations
 
+import os
 import platform
+import shutil
 import sqlite3
 import sys
 import time
 from collections import Counter
 from datetime import datetime
 from importlib import import_module
+from typing import Callable
 
 from supcleaner import __version__
 from supcleaner.core import log as logmod
@@ -166,7 +169,21 @@ def _diag_health(last: dict | None) -> list[str]:
     return out
 
 
-def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
+def _diag_cleaning(is_admin: bool, settings: Settings, cleaner_page, progress: Callable[[str], None]) -> str:
+    """Analyse complète du nettoyage : celle de la page Nettoyage si elle a été faite, sinon une nouvelle."""
+    from supcleaner.cleaning import engine
+    from supcleaner.cleaning.base import Context
+    from supcleaner.core import report
+    if cleaner_page is not None and cleaner_page.last_scan:
+        return report.build(list(cleaner_page.last_scan), cleaner_page.rule_by_id, settings, cleaner_page.last_clean,
+                            stats=cleaner_page.scan_stats)
+    rules = engine.all_rules(include_winapp2=settings.winapp2_enabled)
+    entries = engine.scan([r for r in rules if is_admin or not r.admin], Context(settings, is_admin, progress))
+    return report.build(entries, {r.id: r for r in rules}, settings)
+
+
+def build(is_admin: bool, settings: Settings, cleaner_page=None,
+          progress: Callable[[str], None] = lambda _text: None) -> str:
     L: list[str] = []
     add = L.append
     add(f"# Diagnostic SUpCleaner {__version__}")
@@ -178,6 +195,11 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
     add(f"- Python {sys.version.split()[0]} ({'exécutable' if getattr(sys, 'frozen', False) else 'environnement virtuel' if sys.prefix != sys.base_prefix else 'Python global'})")
     add(f"- PySide6 {_ver('PySide6')}, psutil {_ver('psutil')}, PyYAML {_ver('yaml')}")
     add(f"- Administrateur : {'oui' if is_admin else 'non'}")
+    try:
+        du = shutil.disk_usage(os.environ.get("SystemDrive", "C:") + os.sep)
+        add(f"- Disque système : {human_size(du.free)} libres sur {human_size(du.total)}")
+    except OSError:
+        pass
     add(f"- Annonce des nouvelles versions : {'activée' if settings.check_new_version else 'désactivée'}")
     add("")
 
@@ -202,16 +224,14 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None) -> str:
         if risky:
             add(f"- ⚠ Règles sensibles cochées : {', '.join(risky)}")
         add(f"- winapp2.ini : {winapp2.version() or 'non téléchargé'}")
-        if cleaner_page is not None and cleaner_page.last_scan:
-            sk = Counter(logmod.sanitize(e.skipped_reason) for e in cleaner_page.last_scan if e.skipped_reason)
-            tot = sum(e.bytes for e in cleaner_page.last_scan if not e.skipped_reason)
-            add(f"- Dernière analyse : {human_size(tot)}, {len(cleaner_page.last_scan)} règles ; "
-                f"ignorées : {dict(sk) if sk else 'aucune'}")
+        add("")
+        add(_diag_cleaning(is_admin, settings, cleaner_page, progress))
     except Exception as e:
         add(f"- ❌ Erreur : {logmod.sanitize(str(e))}")
     add("")
 
     # --- Démarrage
+    progress("Diagnostic : autres modules…")
     add("## Démarrage")
     try:
         from supcleaner import startup as st

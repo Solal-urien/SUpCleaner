@@ -385,10 +385,28 @@ def test_log_filter_and_summary():
     assert summarize(checks) == "1 à corriger, 0 à surveiller, 0 bon(s), 1 non vérifié(s)"
 
 
+def test_font_smoothing():
+    assert health.font_check({"On": "2", "Type": "2"}).value == "activé (ClearType)"
+    assert health.font_check({"On": "2", "Type": "1"}).level == "ok"
+    off = health.font_check({"On": "0", "Type": "2"})
+    assert off.level == "warn" and off.fix == "cleartype"
+    assert health.font_check(None).level == health.font_check({"On": "", "Type": ""}).level == "unknown"
+
+
+def test_software_waiting_for_its_language_is_not_reported():
+    from datetime import date
+    from supcleaner.updates.software import Upgrade
+    rar = Upgrade("WinRAR", "RARLab.WinRAR", "7.23", "7.30", "winget")
+    tried = {rar.id: ["7.30", date.today().isoformat()]}
+    c = health.software_check([rar], set(), tried)
+    assert c.level == "ok" and c.value == "tous à jour (1 en attente de version dans leur langue)"
+    assert health.software_check([rar], set(), {}).level == "warn"
+
+
 def test_fix_targets_point_to_real_pages():
     pages = {"cleaner", "startup", "software", "drivers", "restore", "hardware", "perf", "disk", "privacy"}
     for label, target in health.FIXES.values():
-        assert label and (target.startswith("uri:") or target in ("repair", "recovery_key", "uac", "fast_on", "fast_off", "firmware")
+        assert label and (target.startswith("uri:") or target in ("repair", "recovery_key", "uac", "fast_on", "fast_off", "firmware", "cleartype")
                           or target[5:] in pages)
 
 

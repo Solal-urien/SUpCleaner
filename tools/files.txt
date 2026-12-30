@@ -121,6 +121,7 @@ tests/test_isolation.py
 tests/test_log.py
 tests/test_newversion.py
 tests/test_orphans.py
+tests/test_page_actions.py
 tests/test_pagefilter.py
 tests/test_pages.py
 tests/test_point_in_time_restore.py

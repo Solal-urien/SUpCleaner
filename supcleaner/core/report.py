@@ -1,4 +1,4 @@
-"""Rapport d'analyse anonymisé, à partager pour diagnostic.
+"""Analyse du nettoyage, anonymisée, pour le rapport de diagnostic.
 
 Contient uniquement des statistiques : aucun chemin, aucun nom de fichier,
 aucun nom d'utilisateur ni de PC, aucun domaine de cookie.
@@ -6,16 +6,11 @@ aucun nom d'utilisateur ni de PC, aucun domaine de cookie.
 from __future__ import annotations
 
 import os
-import platform
 import re
-import shutil
-import sys
 import time
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 
-from supcleaner import __version__
 from supcleaner.core import fs
 from supcleaner.core.config import Settings
 from supcleaner.core.models import CleanReport, ScanEntry, human_size
@@ -76,35 +71,16 @@ def _clean_reason(text: str) -> str:
     return text
 
 
-def build(entries: list[ScanEntry], rules: dict, settings: Settings, is_admin: bool,
-          clean_report: CleanReport | None = None, detail_top: int = 25,
-          stats: dict | None = None) -> str:
-    from supcleaner.cleaning import winapp2
-
+def build(entries: list[ScanEntry], rules: dict, settings: Settings, clean_report: CleanReport | None = None,
+          detail_top: int = 25, stats: dict | None = None) -> str:
+    """Partie « Nettoyage » du rapport de diagnostic."""
     L: list[str] = []
     add = L.append
-    add(f"# Rapport SUpCleaner {__version__}")
-    add("")
-    add(f"Généré le {datetime.now():%d/%m/%Y à %H:%M}. Rapport anonymisé : aucun chemin ni nom de fichier.")
-    add("")
-    add("## Système")
-    add(f"- Windows : {platform.release()} (build {platform.version()}), {platform.machine()}")
-    add(f"- Python {sys.version.split()[0]}, droits administrateur : {'oui' if is_admin else 'non'}")
-    try:
-        du = shutil.disk_usage(os.environ.get("SystemDrive", "C:") + os.sep)
-        add(f"- Disque système : {human_size(du.free)} libres sur {human_size(du.total)}")
-    except OSError:
-        pass
-    add("")
-    add("## Paramètres")
+    add("### Paramètres")
     add(f"- Âge minimal des fichiers temporaires : {settings.temp_min_age_hours} h")
     add(f"- Suppression sécurisée : {settings.secure_passes or 'non'}"
         + (" passe(s)" if settings.secure_passes else ""))
     add(f"- Domaines en liste blanche de cookies : {len(settings.cookie_whitelist)}")
-    w2v = winapp2.version()
-    n_w2 = sum(1 for r in rules.values() if getattr(r, "origin", "") == "winapp2")
-    add(f"- winapp2.ini : {'version ' + w2v if w2v else 'non téléchargé'}, "
-        f"{n_w2} règles applicables sur ce PC")
     add("")
 
     valid = [e for e in entries if not e.skipped_reason]
@@ -113,7 +89,7 @@ def build(entries: list[ScanEntry], rules: dict, settings: Settings, is_admin: b
     total_i = sum(e.items for e in valid)
     ov_f = sum(e.overlap_files for e in entries)
     ov_b = sum(e.overlap_bytes for e in entries)
-    add("## Totaux de l'analyse")
+    add("### Totaux de l'analyse")
     add(f"- Règles analysées : {len(entries)} (dont {len(entries) - len(valid)} ignorées)")
     add(f"- Espace récupérable : {human_size(total_b)}")
     add(f"- Fichiers : {total_f}, autres éléments (lignes de bases, corbeille...) : {total_i}")
@@ -135,28 +111,29 @@ def build(entries: list[ScanEntry], rules: dict, settings: Settings, is_admin: b
         a, s, x = stats.get(e.rule_id, empty)
         per_rule_stats[e.rule_id] = (a, s, x)
         g_ages.update(a); g_sizes.update(s); g_exts.update(x)
-    add("## Répartition des fichiers")
+    add("### Répartition des fichiers")
     add(f"- Par ancienneté : {_fmt_counter(g_ages, [b for _, b in AGE_BUCKETS])}")
     add(f"- Par taille : {_fmt_counter(g_sizes, [b for _, b in SIZE_BUCKETS])}")
     add(f"- Extensions les plus fréquentes : {_fmt_counter(g_exts, top=12)}")
     add("")
 
     # Tableau par règle
-    add("## Détail par règle")
+    add("### Détail par règle")
     add("")
-    add("| Section | Règle | Origine | Taille | Fichiers | Autres | Communs | Remarque |")
-    add("|---|---|---|---:|---:|---:|---:|---|")
+    add("| Section | Règle | Origine | Cochée | Taille | Fichiers | Autres | Communs | Remarque |")
+    add("|---|---|---|---|---:|---:|---:|---:|---|")
     for e in sorted(entries, key=lambda e: (-e.bytes, -e.count)):
         r = rules.get(e.rule_id)
         if r is None:
             continue
         remark = _clean_reason(e.skipped_reason or e.note)
-        add(f"| {r.section} | {r.label} | {r.origin} | {human_size(e.bytes) if e.bytes else ''} | "
+        checked = "oui" if settings.is_rule_checked(e.rule_id, r.default) else ""
+        add(f"| {r.section} | {r.label} | {r.origin} | {checked} | {human_size(e.bytes) if e.bytes else ''} | "
             f"{len(e.files) or ''} | {e.items or ''} | {e.overlap_files or ''} | {remark} |")
     add("")
 
     # Profil des plus grosses règles
-    add(f"## Profil des {detail_top} règles les plus volumineuses")
+    add(f"### Profil des {detail_top} règles les plus volumineuses")
     add("")
     for e in sorted(valid, key=lambda e: -e.bytes)[:detail_top]:
         if not e.files:
@@ -169,7 +146,7 @@ def build(entries: list[ScanEntry], rules: dict, settings: Settings, is_admin: b
         add("")
 
     if clean_report is not None:
-        add("## Dernier nettoyage")
+        add("### Dernier nettoyage")
         add(f"- Libéré : {human_size(clean_report.bytes_freed)}, fichiers : {clean_report.files_deleted}, "
             f"autres : {clean_report.items_deleted}, durée : {clean_report.duration_s:.1f} s")
         reasons: Counter[str] = Counter()
