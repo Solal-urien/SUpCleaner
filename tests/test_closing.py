@@ -25,7 +25,8 @@ def test_window_knows_about_every_page(monkeypatch, tmp_path):
     w = main_window.MainWindow(False)
     known = set(w._working_pages())
     assert w.health in known
-    shown = [w.stack.widget(i) for i in range(w.stack.count())]
+    shown = list(w.filters)      # chaque page, y compris celles réunies dans une même entrée du menu
+    assert w.wipe in shown and w.game in shown
     missing = [type(p).__name__ for p in shown if p not in known and not p.findChildren(type(w.prefs))
                and type(p) is not QWidget and "History" not in type(p).__name__]
     assert missing == []         # une nouvelle page doit être ajoutée à _working_pages

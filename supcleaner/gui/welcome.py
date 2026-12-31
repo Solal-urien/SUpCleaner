@@ -25,15 +25,19 @@ class WelcomeDialog(QDialog):
         super().__init__(parent)
         self.s = settings
         self.setWindowTitle("Avant de commencer")
-        self.setMinimumWidth(560)
+        self.setMinimumWidth(660)
         lay = QVBoxLayout(self); lay.setContentsMargins(24, 20, 24, 16); lay.setSpacing(12)
         title = QLabel("Bienvenue dans SUpCleaner"); title.setObjectName("title"); lay.addWidget(title)
         text = QLabel(TEXT)
         text.setWordWrap(True); lay.addWidget(text)
         self.updates = QCheckBox("M'avertir quand une nouvelle version de SUpCleaner existe")
         self.updates.setChecked(settings.check_new_version); lay.addWidget(self.updates)
-        note = QLabel("Une question par jour à GitHub, sans aucune donnée de ce PC (GitHub voit l'adresse IP, comme "
-                      "pour toute visite). Rien n'est installé sans votre clic. Modifiable dans Paramètres.")
+        self.rules = QCheckBox("Télécharger les règles de nettoyage communautaires (winapp2)")
+        self.rules.setToolTip("Elles ajoutent des milliers de logiciels à la page Nettoyage. Aucune n'est cochée d'office.")
+        self.rules.setChecked(settings.winapp2_auto); lay.addWidget(self.rules)
+        note = QLabel("SUpCleaner interroge GitHub une fois par jour pour sa version et une fois par semaine pour les règles, "
+                      "sans aucune donnée de ce PC (GitHub voit l'adresse IP, comme pour toute visite). Aucun programme "
+                      "n'est installé sans votre clic. Modifiable dans Paramètres.")
         note.setWordWrap(True); note.setObjectName("muted"); lay.addWidget(note)
         box = QDialogButtonBox()
         ok = box.addButton("J'ai compris", QDialogButtonBox.AcceptRole); ok.setObjectName("primary")
@@ -43,6 +47,7 @@ class WelcomeDialog(QDialog):
 
     def accept(self) -> None:
         self.s.check_new_version = self.updates.isChecked()
+        self.s.winapp2_auto = self.rules.isChecked()
         self.s.welcomed = True
         self.s.save()
         super().accept()

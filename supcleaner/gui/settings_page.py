@@ -1,4 +1,4 @@
-"""Onglet Paramètres : suppression sécurisée (20), liste blanche de cookies (4), thème."""
+"""Onglet Paramètres : suppression sécurisée (20), cookies à conserver (4), thème."""
 from __future__ import annotations
 
 import threading
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QListWidget, QListWidgetItem, QPushButton, QSpinBox,
                                QVBoxLayout, QWidget)
 
-from supcleaner.cleaning import winapp2
+from supcleaner.cleaning import engine, winapp2
 from supcleaner.cleaning.browsers import cookie_domains, normalize_domain
 from supcleaner.gui import workers
 from supcleaner import __version__
@@ -26,6 +26,7 @@ PIN_WAIT_S = 120                 # temps laissé pour répondre à la question d
 class SettingsPage(QWidget):
     theme_changed = Signal(str)
     rules_changed = Signal()
+    rules_updated = Signal(object)   # règles relues après la mise à jour automatique de winapp2
     new_version = Signal(str)        # numéro de la version à annoncer
 
     def __init__(self, settings: Settings, is_admin: bool = False):
@@ -84,9 +85,15 @@ class SettingsPage(QWidget):
         self.w2_on.setChecked(self.s.winapp2_enabled)
         self.w2_on.toggled.connect(self._w2_toggle)
         v.addWidget(self.w2_on)
+        self.w2_auto = QCheckBox("Les télécharger et les mettre à jour au démarrage, une fois par semaine au plus")
+        self.w2_auto.setToolTip("Fichier lu sur GitHub, sans aucune donnée de ce PC. Il est contrôlé avant de remplacer "
+                                "l'ancien, et une règle ne peut supprimer ni programme de Windows ni document personnel.")
+        self.w2_auto.setChecked(self.s.winapp2_auto)
+        self.w2_auto.toggled.connect(lambda on: self._set("winapp2_auto", on))
+        v.addWidget(self.w2_auto)
         row = QHBoxLayout()
         self.w2_status = QLabel(); self.w2_status.setObjectName("muted")
-        self.w2_btn = QPushButton("Télécharger / mettre à jour")
+        self.w2_btn = QPushButton("Mettre à jour maintenant")
         self.w2_btn.clicked.connect(self._w2_download)
         row.addWidget(self.w2_status, 1); row.addWidget(self.w2_btn)
         v.addLayout(row)
@@ -97,10 +104,10 @@ class SettingsPage(QWidget):
         self._w2_refresh()
         lay.addWidget(g)
 
-        # --- Liste blanche de cookies
-        g = QGroupBox("Cookies à conserver (liste blanche)"); v = QVBoxLayout(g)
-        hint = QLabel("Les cookies de ces domaines et de leurs sous-domaines ne sont jamais supprimés "
-                      "(vous restez connecté).")
+        # --- Cookies à conserver
+        g = QGroupBox("Sites où rester connecté"); v = QVBoxLayout(g)
+        hint = QLabel("Un cookie garde votre connexion à un site. Le nettoyage des cookies n'est pas coché d'office ; si vous le "
+                      "cochez, il vous déconnecte de tous les sites, sauf ceux de cette liste et leurs sous-domaines.")
         hint.setWordWrap(True); hint.setObjectName("muted"); v.addWidget(hint)
         self.wl = QListWidget(); self.wl.addItems(sorted(self.s.cookie_whitelist))
         v.addWidget(self.wl, 1)
@@ -143,8 +150,11 @@ class SettingsPage(QWidget):
         lay.addWidget(info)
 
     # ---------------------------------------------------------------------
-    def check_version_at_start(self) -> None:
-        """Appelé après l'avertissement du premier lancement, où la vérification peut être refusée."""
+    def check_at_start(self) -> None:
+        """Appelé après l'avertissement du premier lancement, où ces questions à GitHub peuvent être refusées."""
+        self.w2_auto.setChecked(self.s.winapp2_auto)
+        if self.s.winapp2_auto and self.s.winapp2_enabled:
+            workers.start(self, engine.refresh_community, on_done=self._w2_updated, show_busy=False)
         self.upd.setChecked(self.s.check_new_version)
         if self.s.check_new_version:
             workers.start(self, newversion.daily, on_done=self._version_found, show_busy=False)
@@ -177,6 +187,11 @@ class SettingsPage(QWidget):
     def _w2_toggle(self, on: bool) -> None:
         self._set("winapp2_enabled", on)
         self.rules_changed.emit()
+
+    def _w2_updated(self, rules: list | None) -> None:
+        self._w2_refresh()
+        if rules is not None:
+            self.rules_updated.emit(rules)
 
     def _w2_download(self) -> None:
         self.w2_btn.setEnabled(False)

@@ -31,6 +31,11 @@ def all_rules(only_available: bool = True, include_winapp2: bool = True) -> list
     return rules
 
 
+def refresh_community() -> list[Rule] | None:
+    """Tâche de fond du démarrage : met winapp2 à jour, puis renvoie toutes les règles si elles ont changé."""
+    return all_rules() if winapp2.update() else None
+
+
 # Règles intégrées non cochées par défaut mais sans risque
 RECOMMENDED_EXTRA = {"win_update_cache", "pip_cache", "npm_cache", "win_logs"}
 _W2_SAFE = re.compile(r"\b(cache|caches|shader|temporary files|installers?)\b", re.I)

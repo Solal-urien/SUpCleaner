@@ -80,7 +80,7 @@ def build(entries: list[ScanEntry], rules: dict, settings: Settings, clean_repor
     add(f"- Âge minimal des fichiers temporaires : {settings.temp_min_age_hours} h")
     add(f"- Suppression sécurisée : {settings.secure_passes or 'non'}"
         + (" passe(s)" if settings.secure_passes else ""))
-    add(f"- Domaines en liste blanche de cookies : {len(settings.cookie_whitelist)}")
+    add(f"- Sites dont les cookies sont conservés : {len(settings.cookie_whitelist)}")
     add("")
 
     valid = [e for e in entries if not e.skipped_reason]

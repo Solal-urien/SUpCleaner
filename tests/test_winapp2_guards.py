@@ -61,7 +61,7 @@ def test_winapp2_safety():
     assert winapp2.processes_for("Google Chrome Web Browser Google Chrome Caches") == ["chrome.exe"]
     assert winapp2.processes_for("Windows Knowledge Base") == []
     assert "identifiants" in winapp2.sensitivity("Windows Credential Manager Saved Credentials")
-    assert "liste blanche" in winapp2.sensitivity("Google Chrome Web Browsing Cookies")
+    assert "sites à conserver" in winapp2.sensitivity("Google Chrome Web Browsing Cookies")
     assert winapp2.sensitivity("Google Chrome Caches") == ""
 
 

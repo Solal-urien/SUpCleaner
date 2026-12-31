@@ -90,9 +90,9 @@ def test_startup_lists_each_kind_in_its_tab(startup):
     assert (sorted(texts(page.t_prog, 1)), texts(page.t_task, 1), texts(page.t_svc, 1)) \
         == (["Commun", "Musique"], ["Mise à jour"], ["Service"])
     assert page.status.text() == "2 programmes lancés au démarrage.  Sources illisibles : tâches : refusé"
-    for tab, visible in ((0, "btn_off"), (2, "btn_svc"), (3, "btn_restore")):
+    for tab, visible in ((0, "btn_off"), (2, "btn_svc"), (3, "btn_advice"), (4, "btn_restore")):
         page.tabs.setCurrentIndex(tab)
-        shown = {b for b in ("btn_off", "btn_svc", "btn_restore") if not getattr(page, b).isHidden()}
+        shown = {b for b in ("btn_off", "btn_svc", "btn_advice", "btn_restore") if not getattr(page, b).isHidden()}
         assert shown == {visible}
 
 
@@ -155,7 +155,7 @@ def test_restore_starts_with_the_last_line(startup, monkeypatch):
     page._fill()
     order = []
     monkeypatch.setattr(st, "restore", order.append)
-    page.tabs.setCurrentIndex(3)
+    page.tabs.setCurrentWidget(page.t_back)
     select(page.t_back, "n1", "n3", col=2)
     page.btn_restore.click()
     assert order == [2, 0]
@@ -168,23 +168,40 @@ def services(monkeypatch, **modes):
         for n, m in modes.items()])
 
 
-def test_advised_services_are_those_of_this_pc(ui, monkeypatch):
-    from supcleaner.gui.startup_page import AdviceDialog
-    from supcleaner.startup import advice
-    services(monkeypatch, WSearch="Auto", Spooler="Auto", fax="Manual", RetailDemo="Disabled", XblGameSave="Manual")
-    found = advice.collect()
-    assert [a.service for a, _ in found] == ["Fax", "RetailDemo", "XblGameSave"]      # recherche, impression : jamais
-    dlg = ui.keep(AdviceDialog(None, found, True))
-    dlg.show()
-    assert [i.service for _, i in dlg.selected()] == ["fax"] and dlg.btn_ok.text() == "Désactiver (1)"
-    assert not dlg.tree.topLevelItem(1).flags() & Qt.ItemIsUserCheckable              # déjà désactivé
-    dlg.tree.topLevelItem(2).setCheckState(0, Qt.Checked)
-    assert dlg.btn_ok.text() == "Désactiver (2)" and dlg.btn_ok.isEnabled()
-    for i in (0, 2):
-        dlg.tree.topLevelItem(i).setCheckState(0, Qt.Unchecked)
-    assert not dlg.btn_ok.isEnabled()
-    dlg.hide()
-    assert not ui.keep(AdviceDialog(None, found, False)).btn_ok.isEnabled()
+def tick(page, row, on):
+    page.t_advice.tree.topLevelItem(row).setCheckState(0, Qt.Checked if on else Qt.Unchecked)
+
+
+def advised(page):
+    return [a.service for a, _ in page.t_advice.selected()]
+
+
+def test_advised_services_are_those_of_this_pc(startup, monkeypatch):
+    page, _ = startup
+    page.is_admin = True
+    services(monkeypatch, WSearch="Auto", Spooler="Auto", fax="Manual", RetailDemo="Disabled", XblGameSave="Manual",
+             DiagTrack="Auto")
+    page.tabs.setCurrentWidget(page.t_advice)
+    tree = page.t_advice.tree
+    names = [tree.topLevelItem(i).data(0, Qt.UserRole)[0].service for i in range(tree.topLevelItemCount())]
+    assert names == ["Fax", "RetailDemo", "XblGameSave", "DiagTrack"]                 # recherche, impression : jamais
+    assert advised(page) == ["Fax"] and "(1)" in page.btn_advice.text()               # utiles à certains : pas cochés
+    assert not tree.topLevelItem(1).flags() & Qt.ItemIsUserCheckable                  # déjà désactivé
+    tick(page, 2, True); tick(page, 0, False)
+    page.refresh()
+    assert advised(page) == ["XblGameSave"], "les cases choisies survivent à une actualisation"
+    tick(page, 2, False)
+    assert not page.btn_advice.isEnabled()
+
+
+def test_services_hidden_by_the_search_are_left_alone(startup, monkeypatch):
+    from supcleaner.gui.pagefilter import PageFilter
+    page, _ = startup
+    page.is_admin = True
+    services(monkeypatch, Fax="Manual", MapsBroker="Auto")
+    page.tabs.setCurrentWidget(page.t_advice)
+    PageFilter(page).set("cartes")
+    assert advised(page) == ["MapsBroker"] and "(1)" in page.btn_advice.text()
 
 
 @pytest.mark.parametrize("accepted", [True, False])
@@ -199,22 +216,16 @@ def test_advised_services_are_disabled_only_when_accepted(startup, ui, monkeypat
             raise OSError("accès refusé")
         done.append((item.service, mode))
     monkeypatch.setattr(startup_page.advice, "set_service_mode", set_mode)
-    monkeypatch.setattr(startup_page.AdviceDialog, "exec", lambda self: accepted)
+    page.tabs.setCurrentWidget(page.t_advice)
+    assert not page.btn_advice.isEnabled()                 # sans droits administrateur
     page.is_admin = True
-    page.tabs.setCurrentIndex(2)
-    assert not page.btn_advice.isHidden()
+    page.refresh()
+    ui.answer = QMessageBox.Yes if accepted else QMessageBox.No
     page.btn_advice.click()
+    assert "Télécopie" in ui.asked[0] and "Restaurer" in ui.asked[0]
     assert done == ([("Fax", "Disabled")] if accepted else []) and page.btn_advice.isEnabled()
     assert (len(ui.told) == 1 and "1 service(s) désactivé(s)" in ui.told[0]
             and "MapsBroker) : accès refusé" in ui.told[0]) if accepted else not ui.told
-
-
-def test_services_useful_on_some_pcs_are_not_ticked(ui, monkeypatch):
-    from supcleaner.gui.startup_page import AdviceDialog
-    from supcleaner.startup import advice
-    services(monkeypatch, DiagTrack="Auto", dmwappushservice="Manual", XblAuthManager="Manual", Fax="Manual")
-    dlg = ui.keep(AdviceDialog(None, advice.collect(), True))
-    assert dlg.tree.topLevelItemCount() == 4 and [i.service for _, i in dlg.selected()] == ["Fax"]
 
 
 def test_advised_services_unreadable(startup, monkeypatch):
@@ -223,8 +234,12 @@ def test_advised_services_unreadable(startup, monkeypatch):
     def boom(_script):
         raise RuntimeError("PowerShell absent")
     monkeypatch.setattr(st.ps, "run_json", boom)
-    page.btn_advice.click()
-    assert page.status.text() == "Erreur : PowerShell absent" and page.btn_advice.isEnabled()
+    page.tabs.setCurrentWidget(page.t_advice)
+    assert page.status.text() == "Erreur : PowerShell absent" and not page.btn_advice.isEnabled()
+    services(monkeypatch, Fax="Manual")
+    page.tabs.setCurrentIndex(0)
+    page.tabs.setCurrentWidget(page.t_advice)              # rouvrir l'onglet suffit pour réessayer
+    assert advised(page) == ["Fax"]
 
 
 # ------------------------------------------------------------------ Restes de logiciels

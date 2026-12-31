@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -23,7 +22,7 @@ class HistoryPage(QWidget):
         t = QLabel("Historique"); t.setObjectName("title")
         lay.addWidget(t)
         self.total = QLabel(); self.total.setObjectName("big")
-        sub = QLabel("libérés au total (hors simulations)"); sub.setObjectName("muted")
+        sub = QLabel("libérés au total"); sub.setObjectName("muted")
         lay.addWidget(self.total); lay.addWidget(sub)
         self.tools, self.time = ToolChart(), TimeChart()
         charts = QHBoxLayout(); charts.setSpacing(40); charts.setContentsMargins(0, 12, 0, 12)
@@ -49,14 +48,11 @@ class HistoryPage(QWidget):
         self.time.set_data(*over_time(runs, date.today()))
         self.table.setRowCount(len(runs))
         for i, r in enumerate(runs):
-            kind = "Simulation" if r["simulated"] and r["module"] == "cleaner" else tool_name(r["module"])
+            kind = tool_name(r["module"])
             vals = [r["ts"].replace("T", " "), kind,
                     human_size(r["bytes"]), str(r["files"]), str(r["items"]), str(r["errors"])]
             for j, v in enumerate(vals):
-                it = QTableWidgetItem(v)
-                if r["simulated"]:
-                    it.setForeground(QColor("#9aa0ab"))
-                self.table.setItem(i, j, it)
+                self.table.setItem(i, j, QTableWidgetItem(v))
         self.table.fit()
 
     def _details(self, row: int, _col: int) -> None:

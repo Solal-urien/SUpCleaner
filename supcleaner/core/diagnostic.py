@@ -201,6 +201,7 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None,
     except OSError:
         pass
     add(f"- Annonce des nouvelles versions : {'activée' if settings.check_new_version else 'désactivée'}")
+    add(f"- Mise à jour automatique des règles winapp2 : {'activée' if settings.winapp2_auto else 'désactivée'}")
     add("")
 
     add("## Tests automatiques")
@@ -305,7 +306,7 @@ def build(is_admin: bool, settings: Settings, cleaner_page=None,
     add("## Historique")
     try:
         from supcleaner.core.history import History
-        runs = History().all()
+        runs = History().all(simulations=True)
         by_m = Counter((r["module"], "simulation" if r["simulated"] else "réel") for r in runs)
         add("- Passages : " + (", ".join(f"{m} ({k}) {v}" for (m, k), v in by_m.items()) or "aucun"))
         add(f"- Total libéré (réel) : {human_size(History().total_freed())}")

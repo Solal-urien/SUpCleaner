@@ -14,7 +14,7 @@ from supcleaner.core import newversion, updater
 from supcleaner.core.admin import relaunch_as_admin
 from supcleaner.core.config import Settings
 from supcleaner.core.history import History
-from supcleaner.gui.common import LazyPage
+from supcleaner.gui.common import LazyPage, TabbedPage
 from supcleaner.gui.pagefilter import PageFilter
 from supcleaner.gui.cleaner_page import CleanerPage
 from supcleaner.gui.disk_page import DiskPage
@@ -77,7 +77,8 @@ class MainWindow(QMainWindow):
         self.prefs.cleaner_page = self.cleaner
         self.cleaner.cleaned.connect(self.hist.refresh)
         self.prefs.theme_changed.connect(lambda t: theme.apply(QApplication.instance(), t))
-        self.prefs.rules_changed.connect(self.cleaner.reload_rules)
+        self.prefs.rules_changed.connect(lambda: self.cleaner.reload_rules())
+        self.prefs.rules_updated.connect(self.cleaner.offer_rules)
 
         self.startup = StartupPage(is_admin)
         self.extensions = ExtensionsPage()
@@ -96,17 +97,20 @@ class MainWindow(QMainWindow):
             self._show_reverted(len(privacy.reverted()))
         except (OSError, RuntimeError):
             pass                     # la page Confidentialité affichera l'erreur
-        self._add("🚀  Démarrage", self.startup)
+        self._add("🚀  Démarrage et services", self.startup)
         self._add("🧩  Extensions", self.extensions)
         self._add("📦  Désinstalleur", self.uninstall)
         self.orphans = OrphansPage(self.history)
         self._add("🗂  Restes de logiciels", self.orphans)
-        self._add("📊  Analyse du disque", self.disk)
+        self.optimize = OptimizePage(is_admin)
+        self.wipe = WipePage(is_admin)
+        self._add("💽  Disque", TabbedPage("Disque", [
+            ("Espace occupé", self.disk), ("Optimisation", self.optimize), ("Effacement de l'espace libre", self.wipe)]))
         self._add("👯  Doublons", self.dups)
         self.perf = PerformancePage(is_admin)
         self.game = GameModePage()
-        self._add("💤  Mise en veille des programmes", self.perf)
-        self._add("🎮  Mode jeu", self.game)
+        self._add("💤  Performances", TabbedPage("Performances", [
+            ("Mise en veille des programmes", self.perf), ("Mode jeu", self.game)]))
         self.software = SoftwarePage(is_admin)
         self.software.uninstall_asked.connect(self._show_program)
         self.drivers = DriversPage(is_admin)
@@ -114,12 +118,8 @@ class MainWindow(QMainWindow):
         self._add("🔌  Pilotes", self.drivers)
         self.restore = RestorePage(is_admin)
         self.hardware = HardwarePage()
-        self.optimize = OptimizePage(is_admin)
-        self.wipe = WipePage(is_admin)
         self._add("🛟  Points de restauration", self.restore)
         self._add("🖥  Matériel", self.hardware)
-        self._add("⚡  Optimisation des disques", self.optimize)
-        self._add("🔒  Effacement de l'espace libre", self.wipe)
         self._add("🕘  Historique", self.hist)
         scroll = QScrollArea(); scroll.setWidget(self.prefs); scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
@@ -131,20 +131,26 @@ class MainWindow(QMainWindow):
         self.health.open_page.connect(self.show_page)
         self.privacy.open_page.connect(self.show_page)
         # Recherche commune, en haut à droite : filtre la page affichée, chaque page garde son texte
-        self.filters = {i: PageFilter(w) for i in range(self.stack.count())
-                        if (w := self.stack.widget(i)) is not None}
-        self.filters[self.stack.indexOf(scroll)].supported = False       # Paramètres : pas de liste
+        self.filters: dict[QWidget, PageFilter] = {}
+        for i in range(self.stack.count()):
+            w = self.stack.widget(i)
+            if isinstance(w, TabbedPage):
+                self.filters.update((p, PageFilter(p)) for t in range(w.tabs.count()) if (p := w.tabs.widget(t)) is not None)
+                w.tabs.currentChanged.connect(self._page_changed)
+            elif w is not None:
+                self.filters[w] = PageFilter(w)
+        self.filters[scroll].supported = False           # Paramètres : pas de liste
         self.search = QLineEdit(central); self.search.setFixedWidth(260)
         self.search.setPlaceholderText("Filtrer cette page (Ctrl+F)"); self.search.setClearButtonEnabled(True)
         self.search.setToolTip("Majuscules et accents ignorés. Les actions ne portent que sur les lignes "
                                "visibles, sauf dans Nettoyage où les règles masquées gardent leur case.")
-        self.search.textChanged.connect(lambda t: self.filters[self.stack.currentIndex()].set(t))
+        self.search.textChanged.connect(lambda t: self.filters[self._shown_page()].set(t))
         self.stack.currentChanged.connect(self._page_changed)
         QShortcut(QKeySequence.Find, self, self._focus_search)
         QShortcut(QKeySequence(Qt.Key_F5), self, self._reload_page)
         activity.changed.connect(self._update_busy)
         self.nav.setCurrentRow(0)
-        self._page_changed(0)
+        self._page_changed()
 
         sb = self.statusBar()
         self._recover_game_mode(sb)
@@ -176,7 +182,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Mise à jour", "La mise à jour n'a pas pu être installée : la version "
                                 f"{__version__} a été conservée. Fermez les autres fenêtres de SUpCleaner et les "
                                 "outils qu'il a ouverts, puis réessayez.")
-        self.prefs.check_version_at_start()
+        self.prefs.check_at_start()
         return True
 
     def _announce(self, version: str) -> None:
@@ -256,17 +262,33 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(page)
         return it
 
-    def _page_changed(self, index: int) -> None:
-        f = self.filters[index]
+    def _shown_page(self) -> QWidget:
+        """Page affichée : celle de l'onglet ouvert quand une entrée du menu en réunit plusieurs."""
+        page = self.stack.currentWidget()
+        if isinstance(page, TabbedPage):
+            page = page.tabs.currentWidget()
+        if page is None:
+            raise RuntimeError("aucune page affichée")
+        return page
+
+    def _open(self, page: QWidget) -> None:
+        for i in range(self.stack.count()):
+            w = self.stack.widget(i)
+            if w is not None and (w is page or w.isAncestorOf(page)):
+                if isinstance(w, TabbedPage):
+                    w.tabs.setCurrentWidget(page)
+                self.nav.setCurrentRow(i)
+
+    def _page_changed(self, *_: object) -> None:
+        f = self.filters[self._shown_page()]
         self.search.setText(f.text)      # même texte que le filtre de la page : rien n'est recalculé
         self.search.setVisible(f.supported)
         self._update_busy()
 
     @Slot()
     def _update_busy(self) -> None:
-        shown = self.stack.currentWidget()       # Paramètres est placée dans une zone de défilement
-        self.busy_bar.setVisible(any(busy(p) for p in self._working_pages()
-                                     if p is shown or (shown is not None and shown.isAncestorOf(p))))
+        shown = self._shown_page()               # Paramètres est placée dans une zone de défilement
+        self.busy_bar.setVisible(any(busy(p) for p in self._working_pages() if p is shown or shown.isAncestorOf(p)))
 
     def _focus_search(self) -> None:
         if self.search.isVisible():
@@ -274,7 +296,7 @@ class MainWindow(QMainWindow):
 
     def _reload_page(self) -> None:
         """F5 : relit la page affichée, si elle se remplit seule et n'est pas déjà occupée."""
-        page = self.stack.currentWidget()
+        page = self._shown_page()
         button = getattr(page, "btn_scan", None) or getattr(page, "btn_refresh", None)
         if isinstance(page, LazyPage) and (button is None or button.isEnabled()):
             page.refresh()
@@ -291,14 +313,14 @@ class MainWindow(QMainWindow):
 
     def _show_program(self, p: Program) -> None:
         self.uninstall.reveal(p)
-        self.nav.setCurrentRow(self.stack.indexOf(self.uninstall))
+        self._open(self.uninstall)
 
     def show_page(self, key: str) -> None:
         page = self.pages.get(key)
         if key == "store_apps":
             self.uninstall.tabs.setCurrentWidget(self.uninstall.t_apps)
         if page is not None:
-            self.nav.setCurrentRow(self.stack.indexOf(page))
+            self._open(page)
 
     def closeEvent(self, ev) -> None:
         if self.health.repairing and QMessageBox.question(

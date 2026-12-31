@@ -18,8 +18,8 @@ Tout est en français, et rien n'est supprimé sans que tu l'aies demandé.
 - **Nettoyage** de Windows, des navigateurs et des applications, avec une analyse qui montre tout avant de supprimer
 - **Bilan de santé** : sécurité, mises à jour, intégrité de Windows, disque, matériel, note sur 100
 - **Confidentialité** : diagnostics facultatifs, recommandations, publicité, Recall, avec retour en arrière
-- **Démarrage, extensions, désinstalleur** et restes de logiciels (Corbeille, sauvegarde du registre)
-- **Doublons, analyse du disque, mise en veille des programmes, mode jeu**
+- **Démarrage et services, extensions, désinstalleur** et restes de logiciels (Corbeille, sauvegarde du registre)
+- **Doublons, disque (espace occupé, optimisation, effacement), mise en veille des programmes, mode jeu**
 - **Mises à jour** des logiciels (winget) et des pilotes (Windows Update)
 
 > **À lire avant usage.** SUpCleaner supprime des fichiers et modifie des réglages de Windows. Lis le résultat de
@@ -43,7 +43,8 @@ signature, essaie la nouvelle version, puis remplace le dossier. En cas d'échec
 ## Vie privée et sécurité
 
 SUpCleaner n'envoie aucune donnée de ton PC à son auteur. Une fois par jour au plus, il demande à GitHub le numéro de
-la dernière version (désactivable dans Paramètres). winget et Windows Update interrogent les serveurs de Microsoft.
+la dernière version, et une fois par semaine au plus les règles de nettoyage winapp2 (désactivables au premier lancement
+et dans Paramètres). winget et Windows Update interrogent les serveurs de Microsoft.
 Les rapports exportés ne contiennent ni chemin, ni nom de fichier, d'utilisateur ou de PC.
 
 Ce qui est protégé, ce qui ne l'est pas, et comment signaler une faille : [SECURITY.md](SECURITY.md).

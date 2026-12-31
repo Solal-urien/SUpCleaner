@@ -62,7 +62,7 @@ envoyer sur GitHub.
 À chaque version (numéro dans `supcleaner/__init__.py`), une fois GitHub Actions au vert :
 
 ```powershell
-git tag v1.5.6; git push origin v1.5.6; .venv\Scripts\python.exe tools\release.py
+git tag v1.6.0; git push origin v1.6.0; .venv\Scripts\python.exe tools\release.py
 ```
 
 L'étiquette Git (`tag`) donne un nom fixe à cette version du code. `release.py` crée l'exécutable et signe le zip, puis
@@ -85,12 +85,12 @@ gh auth login
 - `history.db` : historique des nettoyages (SQLite)
 - `backups\` : copie des bases des navigateurs avant chaque modification (5 dernières)
 - `supcleaner.log` : journal (erreurs, avertissements Qt), repris anonymisé dans le diagnostic
-- `winapp2.ini` : règles communautaires (Paramètres > Télécharger / mettre à jour)
+- `winapp2.ini` : règles communautaires (mises à jour une fois par semaine, réglable dans Paramètres)
 - `custom_rules.yaml` (facultatif) : tes propres règles, au format de `supcleaner/cleaning/rules/apps.yaml`
 
 ## Sauvegardes et retours en arrière
 
-- Démarrage : onglet « Éléments supprimés » > Restaurer (entrées, raccourcis, tâches, réglages de services)
+- Démarrage et services : onglet « Éléments supprimés » > Restaurer (entrées, raccourcis, tâches, réglages de services)
 - Restes de désinstallation : dossiers dans la Corbeille Windows ; clés de registre exportées dans
   `%LOCALAPPDATA%\SUpCleaner\backups\registry` (double-clic sur le .reg pour les réimporter)
 - Confidentialité : « Rétablir » remet la valeur d'origine, notée dans `%LOCALAPPDATA%\SUpCleaner\privacy.json`
@@ -108,7 +108,9 @@ supcleaner/
   health/       bilan de santé et réparation de Windows (DISM puis SFC)
   cleaning/     moteur de nettoyage
     rules/      règles YAML (Windows, applications)
-    browsers.py Chromium + Firefox, liste blanche de cookies
+    browsers.py Chromium + Firefox, cookies à conserver
+    winapp2.py  règles communautaires : téléchargement, contrôle, lecture
+    guard.py    ce qu'une règle communautaire ne peut jamais supprimer
     engine.py   analyse / nettoyage / historique
   gui/          interface PySide6 (une page par module)
 tests/          un fichier par fonction (test_updater.py, test_privacy.py...)

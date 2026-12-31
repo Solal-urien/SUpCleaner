@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor
 import threading
 
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QLabel, QMessageBox,
-                               QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QPushButton, QTableWidget, QTabWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from supcleaner.gui import workers
 
@@ -188,6 +188,24 @@ def page_header(title: str, subtitle: str = "") -> QWidget:
     if subtitle:
         s = QLabel(subtitle); s.setObjectName("muted"); s.setWordWrap(True); v.addWidget(s)
     return w
+
+
+class TabbedPage(QWidget):
+    """Une entrée du menu qui réunit plusieurs pages liées, chacune dans un onglet."""
+
+    def __init__(self, title: str, pages: list[tuple[str, QWidget]]):
+        super().__init__()
+        lay = QVBoxLayout(self); lay.setContentsMargins(24, 20, 24, 16)
+        lay.addWidget(page_header(title))
+        self.tabs = QTabWidget(); lay.addWidget(self.tabs, 1)
+        for name, page in pages:
+            inner = page.layout()
+            if inner is not None:
+                inner.setContentsMargins(8, 12, 8, 4)
+            own_title = page.findChild(QLabel, "title")
+            if own_title is not None:
+                own_title.hide()                         # déjà écrit sur l'onglet
+            self.tabs.addTab(page, name)
 
 
 @contextmanager

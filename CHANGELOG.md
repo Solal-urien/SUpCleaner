@@ -3,6 +3,20 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.6.0
+
+- Menu plus court : « Disque » réunit l'analyse de l'espace occupé, l'optimisation et l'effacement de l'espace libre ;
+  « Performances » réunit la mise en veille des programmes et le mode jeu
+- « Démarrage » devient « Démarrage et services ». « Services inutiles » y est un onglet, et non plus un bouton
+- Règles winapp2 : téléchargées au premier lancement, puis mises à jour une fois par semaine au plus (réglable dans la
+  fenêtre de bienvenue et dans Paramètres). Elles restent décochées
+- Règles winapp2, sécurité : le fichier reçu est contrôlé avant de remplacer l'ancien (adresse, taille, nombre de règles,
+  version, chemins). Une règle ne peut plus supprimer les programmes de Windows, le dossier d'un logiciel, des documents
+  personnels, des clés ou des coffres de mots de passe. Avant, seuls quelques dossiers entiers étaient protégés
+- Cookies : plus aucun site n'est conservé d'office (Google, YouTube, Microsoft, Live et GitHub l'étaient sans raison).
+  Une liste que vous aviez modifiée est gardée
+- Historique : les simulations des anciennes versions ne sont plus affichées ; le rapport de diagnostic les compte encore
+
 ## 1.5.6
 
 - Démarrage > Services : « Services inutiles… » propose douze services de Windows dont un PC personnel peut souvent se passer,

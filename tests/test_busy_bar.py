@@ -31,9 +31,9 @@ def wait(app, condition):
 def test_every_page_drives_the_common_bar(window):
     app, w = window
     for page in w._working_pages():
-        index = next(i for i in range(w.stack.count())
-                     if w.stack.widget(i) is page or w.stack.widget(i).isAncestorOf(page))
-        w.nav.setCurrentRow(index)
+        w._open(page)
+        assert w._shown_page() is page or w._shown_page().isAncestorOf(page), "page inaccessible depuis le menu"
+        index = w.nav.currentRow()
         gate = threading.Event()
         workers.start(page, gate.wait, 5)
         name = type(page).__name__

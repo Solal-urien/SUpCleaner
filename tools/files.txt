@@ -9,6 +9,7 @@ supcleaner/cleaning/base.py
 supcleaner/cleaning/browsers.py
 supcleaner/cleaning/engine.py
 supcleaner/cleaning/file_rules.py
+supcleaner/cleaning/guard.py
 supcleaner/cleaning/rules/apps.yaml
 supcleaner/cleaning/rules/windows.yaml
 supcleaner/cleaning/special_rules.py
@@ -115,6 +116,7 @@ tests/test_folder_duplicates.py
 tests/test_frcheck.py
 tests/test_french_buttons.py
 tests/test_game_mode.py
+tests/test_guard.py
 tests/test_hardware.py
 tests/test_health.py
 tests/test_history_chart.py

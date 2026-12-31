@@ -132,3 +132,19 @@ def test_update_button_never_widens_the_menu(make_window, size):
         QApplication.processEvents()
         assert w.btn_version.width() == w.nav.width() - 16 and w.stack.mapTo(w, QPoint(0, 0)).x() == w.nav.width()
     w.close()
+
+
+def test_linked_pages_share_one_menu_entry(window):
+    """Le bilan ouvre une page, même rangée dans un onglet ; la recherche suit l'onglet affiché."""
+    labels = [window.nav.item(i).text() for i in range(window.nav.count())]
+    assert sum("Disque" in t for t in labels) == 1 and not any("Mode jeu" in t for t in labels)
+    window._open(window.wipe)
+    row = window.nav.currentRow()
+    assert window._shown_page() is window.wipe and window.search.isHidden()
+    window.show_page("disk")
+    assert window._shown_page() is window.disk and window.nav.currentRow() == row and not window.search.isHidden()
+    window.search.setText("vidéo")
+    window.show_page("perf")
+    assert window.search.text() == "" and window._shown_page() is window.perf
+    window.show_page("disk")
+    assert window.search.text() == "vidéo"

@@ -49,10 +49,11 @@ class History:
                 ),
             )
 
-    def all(self) -> list[dict]:
+    def all(self, simulations: bool = False) -> list[dict]:
+        """Passages, du plus récent au plus ancien. Les simulations (anciennes versions) ne servent qu'au diagnostic."""
         with self._conn() as c:
             c.row_factory = sqlite3.Row
-            rows = c.execute("SELECT * FROM runs ORDER BY id DESC").fetchall()
+            rows = c.execute("SELECT * FROM runs WHERE simulated=0 OR ? ORDER BY id DESC", (simulations,)).fetchall()
         return [dict(r) for r in rows]
 
     def total_freed(self) -> int:

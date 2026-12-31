@@ -278,7 +278,7 @@ class LeftoverDialog(QDialog):
                  "Aperçu : le programme est encore installé, ne supprimez rien qu'il utilise encore.")
         lab = QLabel(intro + " Sont cochés d'office : le dossier d'installation et les tâches ou entrées de "
                      "démarrage qui lancent un exécutable du programme. Dossiers : Corbeille. Registre : "
-                     "sauvegarde .reg. Tâches et démarrage : restaurables depuis l'onglet Démarrage.")
+                     "sauvegarde .reg. Tâches et démarrage : restaurables depuis la page Démarrage et services.")
         lab.setWordWrap(True); v.addWidget(lab)
         self.tree = QTreeWidget(); self.tree.setHeaderLabels(["Type", "Élément", "Taille", "Raison"])
         self.tree.setRootIsDecorated(False)

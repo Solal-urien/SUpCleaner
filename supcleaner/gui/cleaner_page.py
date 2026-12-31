@@ -41,14 +41,19 @@ class CleanerPage(QWidget):
         self._build()
         self._populate()
 
-    def _load_rules(self) -> None:
-        self.rules: list[Rule] = engine.all_rules(include_winapp2=self.settings.winapp2_enabled)
+    def _load_rules(self, rules: list[Rule] | None = None) -> None:
+        self.rules: list[Rule] = engine.all_rules(include_winapp2=self.settings.winapp2_enabled) if rules is None else rules
         self.rule_by_id = {r.id: r for r in self.rules}
 
-    def reload_rules(self) -> None:
+    def offer_rules(self, rules: list[Rule]) -> None:
+        """Règles mises à jour en arrière-plan : jamais pendant ou après une analyse, dont le résultat serait perdu."""
+        if self.settings.winapp2_enabled and not self.entries and not workers.running(self):
+            self.reload_rules(rules)
+
+    def reload_rules(self, rules: list[Rule] | None = None) -> None:
         """Après téléchargement de winapp2.ini ou changement de paramètre."""
         self.entries.clear(); self.last_scan = []
-        self._load_rules()
+        self._load_rules(rules)
         self._populate()
         self.set_filter(self.query)
         self._update_clean_button()

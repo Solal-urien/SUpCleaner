@@ -130,3 +130,17 @@ def test_nothing_personal_is_checked_by_default():
     chosen = {r.name for r in rules if r.default or engine.recommended(r)}
     assert not {n for n in chosen if "istorique" in n or "passe" in n or "ookie" in n or "Corbeille" in n}
     assert any("Cache Internet" in n for n in chosen)
+
+
+def test_rules_updated_in_the_background_never_erase_an_analysis(page):
+    rules = page.rules[:1]
+    page.btn_scan.click()
+    page.offer_rules(rules)
+    assert len(page.rules) == 3 and page.entries             # analyse affichée : au prochain lancement
+    page.entries.clear()
+    page.settings.winapp2_enabled = False
+    page.offer_rules(rules)
+    assert len(page.rules) == 3
+    page.settings.winapp2_enabled = True
+    page.offer_rules(rules)
+    assert page.rules == rules and [i.text(0) for i in page._rule_items()] == ["Alpha"]

@@ -15,16 +15,24 @@ import glob
 import os
 import re
 import sys
+import time
 import urllib.request
 from dataclasses import dataclass, field
+from http.client import HTTPException
 from pathlib import Path
 
+from supcleaner.cleaning import guard
 from supcleaner.cleaning.base import Context, Rule
 from supcleaner.core import fs
+from supcleaner.core.log import log
 from supcleaner.core.models import CleanReport, ScanEntry
 from supcleaner.core.paths import data_dir, expand
 
-URL = "https://raw.githubusercontent.com/MoscaDotTo/Winapp2/master/Non-CCleaner/Winapp2.ini"
+HOST = "https://raw.githubusercontent.com/"
+URL = HOST + "MoscaDotTo/Winapp2/master/Non-CCleaner/Winapp2.ini"
+MAX_BYTES = 20_000_000         # le vrai fichier fait environ 2 Mo
+MIN_ENTRIES = 1000             # le vrai fichier en contient environ 4000
+EVERY_S = 7 * 24 * 3600        # une mise à jour automatique par semaine au plus
 SECTION = "Winapp2 (communauté)"
 LANGSEC = {"3021": "Applications", "3022": "Internet", "3023": "Multimédia",
            "3024": "Utilitaires", "3025": "Windows"}
@@ -35,21 +43,77 @@ def local_path() -> Path:
 
 
 def download(timeout: float = 60) -> tuple[str, int]:
-    """Télécharge la dernière version ; renvoie (version, nombre d'entrées)."""
+    """Télécharge la dernière version, la contrôle et l'installe ; renvoie (version, nombre d'entrées)."""
     if not URL.startswith("https://"):
         raise ValueError("Adresse de téléchargement non sécurisée")
     req = urllib.request.Request(URL, headers={"User-Agent": "SUpCleaner"})
-    # Sécurité (B310) : https vérifié ci-dessus
+    # Sécurité (B310) : https vérifié ci-dessus, et de nouveau après une éventuelle redirection
     with urllib.request.urlopen(req, timeout=timeout) as r:  # nosec B310
-        data = r.read()
-    text = data.decode("utf-8-sig", errors="replace")
-    entries = parse(text)
-    if len(entries) < 100:  # garde-fou : fichier tronqué ou page d'erreur
-        raise ValueError(f"Fichier winapp2.ini invalide ({len(entries)} entrées)")
+        if not r.geturl().startswith(HOST):
+            raise ValueError("Téléchargement redirigé vers une autre adresse")
+        data = r.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError("Fichier winapp2.ini anormalement gros")
+    text = data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+    entries = check(text, installed_text())
     tmp = local_path().with_suffix(".tmp")
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, local_path())
     return version(text), len(entries)
+
+
+def check(text: str, installed: str = "") -> list[W2Entry]:
+    """Contrôle un fichier reçu avant qu'il remplace l'ancien. Refusé en bloc : ValueError.
+
+    Le projet Winapp2 ne signe pas son fichier : on peut vérifier qu'il est cohérent, pas qui l'a écrit. Ce qu'une
+    règle peut supprimer est limité ensuite, à chaque analyse et quel que soit le fichier (voir guard.py).
+    """
+    number = version(text)
+    if not re.fullmatch(r"\d{6}", number):
+        raise ValueError("Fichier winapp2.ini invalide (numéro de version absent)")
+    entries = parse(text)
+    if len(entries) < MIN_ENTRIES:  # fichier tronqué ou page d'erreur
+        raise ValueError(f"Fichier winapp2.ini invalide ({len(entries)} entrées)")
+    if installed:
+        before, old = len(parse(installed)), version(installed)
+        if len(entries) < before / 2:
+            raise ValueError(f"Fichier winapp2.ini suspect : {len(entries)} entrées au lieu de {before}")
+        if re.fullmatch(r"\d{6}", old) and number < old:
+            raise ValueError(f"Fichier winapp2.ini plus ancien ({number}) que celui installé ({old})")
+    for e in entries:
+        for path in (*(k[0] for k in e.filekeys), *e.detect_files):
+            if guard.outside(path) in ("adresse réseau", "chemin qui remonte (..)"):
+                raise ValueError(f"Fichier winapp2.ini dangereux : chemin interdit dans « {e.name} »")
+    return entries
+
+
+def installed_text() -> str:
+    try:
+        return local_path().read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def due() -> bool:
+    """Mise à jour automatique : jamais téléchargé, ou téléchargé il y a une semaine ou plus."""
+    try:
+        age = time.time() - local_path().stat().st_mtime
+    except OSError:
+        return True
+    return not 0 <= age < EVERY_S
+
+
+def update() -> bool:
+    """Au démarrage : télécharge si besoin. True si les règles ont changé. Un échec garde les règles en place."""
+    if not due():
+        return False
+    before = installed_text()
+    try:
+        download()
+    except (OSError, ValueError, HTTPException) as e:
+        log.info("Règles winapp2 non mises à jour : %s", e if isinstance(e, ValueError) else type(e).__name__)
+        return False
+    return installed_text() != before
 
 
 def version(text: str | None = None) -> str:
@@ -155,7 +219,7 @@ def expand_all(path: str) -> list[str]:
 def _globs(path: str) -> list[Path]:
     out = []
     for p in expand_all(path):
-        if "%" in p:  # variable inconnue : on ignore plutôt que de deviner
+        if "%" in p or guard.outside(p):  # variable inconnue, réseau, autre disque : on ignore plutôt que de deviner
             continue
         if any(c in p for c in "*?["):
             out += [Path(x) for x in glob.glob(p)]
@@ -182,24 +246,6 @@ def _reg_exists(spec: str) -> bool:
     return False
 
 
-def _protected_roots() -> set[str]:
-    """Dossiers qu'une règle ne doit jamais vider récursivement en entier."""
-    env = os.environ
-    home = env.get("USERPROFILE", str(Path.home()))
-    cands = [env.get("SystemDrive", "C:") + "\\", home, env.get("WINDIR", r"C:\Windows"),
-             env.get("ProgramFiles", ""), env.get("ProgramFiles(x86)", ""), env.get("ProgramData", ""),
-             env.get("APPDATA", ""), env.get("LOCALAPPDATA", ""),
-             os.path.join(home, "Documents"), os.path.join(home, "Desktop"),
-             os.path.join(home, "Pictures"), os.path.join(home, "Downloads")]
-    return {os.path.normcase(os.path.normpath(c)) for c in cands if c}
-
-
-def too_broad(root: Path, protected: set[str]) -> bool:
-    """Dossier protégé, ou dossier qui en contient un (ex. C:\\Users) : jamais vidé en entier."""
-    r = os.path.normcase(os.path.normpath(str(root))).rstrip("\\/")
-    return any(p.rstrip("\\/") == r or p.startswith(r + os.sep) for p in protected)
-
-
 # ---------------------------------------------------------------------------
 # Sécurité : processus à fermer, règles sensibles, doublons
 # ---------------------------------------------------------------------------
@@ -221,8 +267,8 @@ PROCESS_KEYWORDS = [
 # Mots-clés -> avertissement. Ces règles demandent une confirmation avant un nettoyage réel.
 SENSITIVE = [
     (r"password|credential", "Supprime des identifiants ou mots de passe enregistrés."),
-    (r"cookie", "Supprime TOUS les cookies du logiciel : la liste blanche ne s'applique qu'aux règles "
-                "intégrées. Vous serez déconnecté des sites."),
+    (r"cookie", "Supprime TOUS les cookies du logiciel : les sites à conserver (Paramètres) ne sont respectés que "
+                "par les règles intégrées. Vous serez déconnecté des sites."),
     (r"autofill|sync data|session|history|bookmark",
      "Données personnelles (historique, session, favoris ou formulaires) : vérifiez que c'est voulu."),
     (r"event log|windows logs",
@@ -250,6 +296,20 @@ def processes_for(text: str) -> list[str]:
     return out
 
 
+# Fichiers personnels des navigateurs : signalés même si le nom de la règle n'en dit rien
+SENSITIVE_FILES = [
+    (r"login data|logins(-backup)?\.json|key[34]\.db|signons", "Supprime des mots de passe enregistrés."),
+    (r"^bookmarks|places\.sqlite", "Supprime des favoris ou un historique."),
+]
+
+
+def file_sensitivity(patterns: list[str]) -> str:
+    for pattern, msg in SENSITIVE_FILES:
+        if any(re.search(pattern, p, re.I) for p in patterns):
+            return msg
+    return ""
+
+
 def sensitivity(name: str) -> str:
     n = name.lower()
     for pattern, msg in SENSITIVE:
@@ -274,7 +334,7 @@ class Winapp2Rule(Rule):
         self.id = rule_id
         self.name = e.name
         self.group = e.section
-        self.sensitive = sensitivity(e.name)
+        self.sensitive = sensitivity(e.name) or file_sensitivity([p for fk in e.filekeys for p in fk[1]])
         self.warning = " ".join(x for x in (self.sensitive, e.warning) if x)
         self.processes = processes_for(f"{e.section} {e.name}")
         self.admin = any(fk[0].lower().startswith(_ADMIN_VARS) for fk in e.filekeys)
@@ -314,21 +374,30 @@ class Winapp2Rule(Rule):
             entry.skipped_reason = f"{proc} est en cours d'exécution"
             return entry
         excl = [(k, [os.path.normcase(x) for x in expand_all(d)], pats) for k, d, pats in self.e.excludes]
-        protected = _protected_roots()
+        keep = guard.current()
+        kept = 0
         seen: set[Path] = set()
         for path, pats, opt in self.e.filekeys:
             recursive = opt in ("RECURSE", "REMOVESELF")
+            wide = guard.generic(pats)
             for root in _globs(path):
-                if recursive and too_broad(root, protected):
-                    entry.note = "Une cible trop large a été ignorée par sécurité"
+                if reason := keep.refusal(root, recursive or guard.takes_all(pats)):
+                    entry.note = f"Une cible a été ignorée par sécurité ({reason})"
                     continue
+                # Un lien vers un autre dossier est jugé là où il mène
+                real = os.path.realpath(root)
                 for f, size in fs.iter_files(root, pats, recursive):
                     if ctx.cancel.is_set():
                         return entry
                     if f in seen or (excl and self._excluded(f, excl)):
                         continue
+                    if keep.protected(real + str(f)[len(str(root)):], wide):
+                        kept += 1
+                        continue
                     seen.add(f)
                     entry.add(f, size)
+        if kept and not entry.note:
+            entry.note = f"{kept} fichier(s) protégé(s) gardé(s) par sécurité"
         if self.e.regkeys and not entry.note:
             entry.note = f"{self.e.regkeys} clé(s) de registre ignorée(s) volontairement"
         return entry
@@ -349,12 +418,12 @@ class Winapp2Rule(Rule):
             except OSError as e:
                 report.errors.append(f"{path} : {e.strerror or e}")
         if not report.simulated:
-            protected = _protected_roots()
+            keep = guard.current()
             for key_path, pats, opt in self.e.filekeys:
                 if opt not in ("RECURSE", "REMOVESELF") or not fs.matches_all(pats):
                     continue
                 for root in _globs(key_path):
-                    if too_broad(root, protected):
+                    if keep.refusal(root, True):
                         continue
                     fs.remove_empty_dirs(root)
                     if opt == "REMOVESELF":

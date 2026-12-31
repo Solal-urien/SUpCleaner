@@ -1,4 +1,4 @@
-"""(2) Nettoyage des navigateurs et (4) liste blanche de cookies.
+"""(2) Nettoyage des navigateurs et (4) sites dont les cookies sont conservés.
 
 Chromium (Chrome, Edge, Brave, Opera, Vivaldi) et Firefox.
 Les données SQLite (cookies, historique...) ne sont modifiées que navigateur fermé,
@@ -87,8 +87,12 @@ def installed(b: Browser) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Liste blanche de cookies
+# Sites dont les cookies sont conservés
 # ---------------------------------------------------------------------------
+COOKIES_WARNING = ("Vous serez déconnecté de tous les sites, sauf ceux choisis dans Paramètres > Sites où rester "
+                   "connecté (aucun au départ).")
+
+
 def normalize_domain(d: str) -> str:
     d = d.strip().lower()
     for prefix in ("https://", "http://"):
@@ -286,8 +290,8 @@ def _chromium_rules(b: Browser) -> list[Rule]:
             SqlOp("History", "downloads", "SELECT COUNT(*) FROM downloads",
                   ["DELETE FROM downloads_url_chains", "DELETE FROM downloads"]),
         ]),
-        BrowserRule(b, "cookies", "Cookies (sauf liste blanche)", default=False,
-                    warning="Vous serez déconnecté des sites hors liste blanche.",
+        BrowserRule(b, "cookies", "Cookies (sauf sites conservés)", default=False,
+                    warning=COOKIES_WARNING,
                     sql=[SqlOp("Network/Cookies|Cookies", "cookies",
                                "SELECT COUNT(*) FROM cookies WHERE pcc_whitelisted(host_key, :wl)=0",
                                ["DELETE FROM cookies WHERE pcc_whitelisted(host_key, :wl)=0"],
@@ -323,8 +327,8 @@ def _firefox_rules(b: Browser) -> list[Rule]:
                   ["DELETE FROM moz_annos WHERE anno_attribute_id IN "
                    "(SELECT id FROM moz_anno_attributes WHERE name LIKE 'downloads/%')"]),
         ]),
-        BrowserRule(b, "cookies", "Cookies (sauf liste blanche)", default=False,
-                    warning="Vous serez déconnecté des sites hors liste blanche.",
+        BrowserRule(b, "cookies", "Cookies (sauf sites conservés)", default=False,
+                    warning=COOKIES_WARNING,
                     sql=[SqlOp("cookies.sqlite", "moz_cookies",
                                "SELECT COUNT(*) FROM moz_cookies WHERE pcc_whitelisted(host, :wl)=0",
                                ["DELETE FROM moz_cookies WHERE pcc_whitelisted(host, :wl)=0"],
@@ -349,7 +353,7 @@ def browser_rules() -> list[Rule]:
 
 
 def cookie_domains(limit_browsers: list[str] | None = None) -> dict[str, int]:
-    """Domaines présents dans les cookies (pour choisir la liste blanche)."""
+    """Domaines présents dans les cookies (pour choisir ceux à conserver)."""
     out: dict[str, int] = {}
     for b in BROWSERS:
         if limit_browsers and b.key not in limit_browsers:

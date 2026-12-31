@@ -49,4 +49,4 @@ def test_report_never_contains_a_path_or_a_name(tmp_path):
     assert "30 j à 1 an : 1" in text and "4 à 100 Ko : 1" in text and ".pdf : 1" in text
     assert "(motif masqué)" in text and "utilisé par un autre programme" in text
     assert "| Règle r1 | intégrée | oui |" in text and "| Règle r2 | intégrée |  |" in text
-    assert "liste blanche de cookies : 1" in text and "Fichiers ignorés : 2" in text
+    assert "cookies sont conservés : 1" in text and "Fichiers ignorés : 2" in text

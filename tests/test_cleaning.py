@@ -157,7 +157,7 @@ def test_history(tmp_path):
     h = History(tmp_path / "h.db")
     h.add(CleanReport(simulated=False, bytes_freed=1000, files_deleted=3))
     h.add(CleanReport(simulated=True, bytes_freed=5000))
-    assert h.total_freed() == 1000 and len(h.all()) == 2
+    assert h.total_freed() == 1000 and len(h.all()) == 1 and len(h.all(simulations=True)) == 2
 
 
 def test_all_rules_load():

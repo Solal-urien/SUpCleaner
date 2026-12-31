@@ -63,9 +63,9 @@ FIXES = {
     "drivers": ("Ouvrir « Pilotes »", "page:drivers"),
     "restore": ("Ouvrir « Points de restauration »", "page:restore"),
     "cleaner": ("Ouvrir « Nettoyage »", "page:cleaner"),
-    "startup": ("Ouvrir « Démarrage »", "page:startup"),
+    "startup": ("Ouvrir « Démarrage et services »", "page:startup"),
     "perf": ("Ouvrir « Mise en veille des programmes »", "page:perf"),
-    "disk": ("Ouvrir « Analyse du disque »", "page:disk"),
+    "disk": ("Ouvrir « Disque »", "page:disk"),
     "hardware": ("Ouvrir « Matériel »", "page:hardware"),
     "privacy": ("Ouvrir « Confidentialité »", "page:privacy"),
     "fast_off": ("Désactiver le démarrage rapide", "fast_off"),
@@ -596,7 +596,7 @@ def space_check(letter: str, total: int, free: int) -> Check:
     if pct < 10:
         return Check("Stockage", "Espace libre", "bad", value,
                      "Moins de 10 % libres : c'est le seuil où l'Explorateur colore le lecteur en rouge. Libérez "
-                     "de la place (Nettoyage, Doublons, Analyse du disque).", about, WINDOWS, "cleaner")
+                     "de la place (Nettoyage, Doublons, Disque).", about, WINDOWS, "cleaner")
     if pct < 15 or free < 20 * 1024 ** 3:
         return Check("Stockage", "Espace libre", "warn", value,
                      "Gardez au moins 20 Go et 15 % libres pour les grosses mises à jour de Windows.", about,
