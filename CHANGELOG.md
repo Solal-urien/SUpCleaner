@@ -3,6 +3,19 @@
 La version la plus récente est en haut. Les versions publiées sont sur la page
 [Releases](https://github.com/Solal-urien/SUpCleaner/releases).
 
+## 1.6.2
+
+- Nettoyage : le choix de la suppression sécurisée (nombre de passes) est à l'étape 3, à côté du bouton « Nettoyer », et non
+  plus dans Paramètres. Le choix déjà fait est gardé
+- Disque > Effacement : la page précise que ses trois passes sont fixées par Windows. Ce choix n'y a jamais servi
+- Comprend les corrections de la 1.6.1 : optimisation non proposée sur les clés USB et cartes mémoire en FAT32 ou exFAT
+
+## 1.6.1
+
+- Disque > Optimisation : une clé USB ou une carte mémoire en FAT32 ou exFAT affiche « Aucune (non pris en charge) » et la
+  raison, avec le bouton désactivé. Avant, l'optimisation était lancée et échouait, car Windows ne la prévoit pas
+- Disque > Optimisation : si Windows refuse un autre lecteur, une phrase claire remplace l'erreur PowerShell
+
 ## 1.6.0
 
 - Menu plus court : « Disque » réunit l'analyse de l'espace occupé, l'optimisation et l'effacement de l'espace libre ;

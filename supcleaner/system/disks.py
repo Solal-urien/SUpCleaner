@@ -119,7 +119,28 @@ def schedule() -> Schedule | None:
     return parse_schedule(rows[0] if rows else None)
 
 
+NOT_SUPPORTED = 50   # code de sortie choisi ici : Windows a répondu « Not Supported »
+
+
+def unsupported_reason(v: Volume) -> str:
+    """Pourquoi Windows ne sait pas optimiser ce lecteur ; texte vide s'il sait le faire.
+
+    D'après la documentation de Microsoft : Optimize-Volume ne fait rien sur un support amovible en FAT, et
+    defrag n'accepte que NTFS, ReFS, FAT et FAT32 (donc pas exFAT).
+    """
+    fs = v.fs.upper()
+    if not fs:
+        return f"{v.letter}: n'a pas de système de fichiers lisible (lecteur vide, verrouillé ou non formaté)."
+    if fs not in ("NTFS", "REFS", "FAT", "FAT32") or (v.removable and fs.startswith("FAT")):
+        where = "un support amovible (clé USB, carte mémoire) en" if v.removable else "un lecteur en"
+        return (f"Windows ne propose aucune optimisation pour {where} {v.fs}. "
+                "C'est normal, il n'y a rien à faire.")
+    return ""
+
+
 def action_for(v: Volume) -> str:
+    if unsupported_reason(v):
+        return "Aucune (non pris en charge)"
     if v.media == "SSD":
         return "TRIM"
     if v.media == "HDD":
@@ -130,11 +151,17 @@ def action_for(v: Volume) -> str:
 def optimize_args(letter: str) -> list[str]:
     if not re.fullmatch(r"[A-Za-z]", letter):
         raise ValueError("lettre de lecteur invalide")
-    script = (ps.PREFIX + f"Optimize-Volume -DriveLetter {letter.upper()} -Verbose 4>&1 | "
-              "ForEach-Object { $_.ToString() }")
+    # « StorageWMI 1 » : réponse « Not Supported », identique dans toutes les langues de Windows
+    script = (ps.PREFIX + f"try {{ Optimize-Volume -DriveLetter {letter.upper()} -Verbose -ErrorAction Stop 4>&1 | "
+              "ForEach-Object { $_.ToString() } } catch { "
+              f"if ($_.FullyQualifiedErrorId -like 'StorageWMI 1,*') {{ exit {NOT_SUPPORTED} }}; "
+              "$_.Exception.Message; exit 1 }")
     return [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]
 
 
 def optimize(letter: str, on_text: Callable[[str], None], cancel: threading.Event | None = None) -> int:
-    """Optimize-Volume : TRIM pour un SSD, défragmentation pour un disque dur."""
+    """Optimize-Volume : TRIM pour un SSD, défragmentation pour un disque dur.
+
+    Renvoie 0 si tout va bien, NOT_SUPPORTED si Windows ne sait pas optimiser ce lecteur, -1 si annulé.
+    """
     return run_stream(optimize_args(letter), on_text, cancel)

@@ -1,9 +1,9 @@
-"""Onglet Nettoyage : (1) (2) (3) (29)."""
+"""Onglet Nettoyage : (1) (2) (3) (29), suppression sécurisée (20)."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
+                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from supcleaner.cleaning import engine
 from supcleaner.cleaning.base import Context, Rule
@@ -21,6 +21,12 @@ ROLE_RULE = Qt.UserRole
 
 STEPS_HINT = ("L'analyse mesure tous les éléments, cochés ou non ; seuls les éléments cochés seront supprimés, à l'étape 3. "
               + SIZE_HINT)
+
+# Nombre d'écritures sur chaque fichier avant de le supprimer (0 : suppression simple)
+PASSES = {0: "Suppression normale (rapide)", 1: "Sécurisée, 1 passe", 3: "Sécurisée, 3 passes", 7: "Sécurisée, 7 passes"}
+PASSES_HINT = ("Une passe réécrit tout le contenu du fichier avant de le supprimer, pour qu'un logiciel de récupération ne le "
+               "retrouve pas.\nUtile sur un disque dur, où une passe suffit. Sur un SSD, le résultat n'est pas garanti et "
+               "chaque passe use le disque.")
 
 
 class CleanerPage(QWidget):
@@ -88,7 +94,7 @@ class CleanerPage(QWidget):
         # Trois étapes, de gauche à droite ; la troisième s'active quand l'analyse a trouvé quelque chose
         steps = QHBoxLayout(); steps.setSpacing(12)
 
-        def step(title: str, *buttons: QPushButton) -> None:
+        def step(title: str, *buttons: QWidget) -> None:
             box = QGroupBox(title); inner = QHBoxLayout(box); inner.setContentsMargins(4, 4, 4, 0)
             for b in buttons:
                 inner.addWidget(b)
@@ -106,9 +112,19 @@ class CleanerPage(QWidget):
         step("2. Choisir", b_rec, b_none)
         self.btn_clean = QPushButton()
         self.btn_clean.clicked.connect(self.start_clean)
-        step("3. Nettoyer (supprime)", self.btn_clean)
+        self.passes = QComboBox()
+        for n, text in PASSES.items():
+            self.passes.addItem(text, n)
+        self.passes.setToolTip(PASSES_HINT)
+        self.passes.setCurrentIndex(max(0, self.passes.findData(self.settings.secure_passes)))
+        self.passes.currentIndexChanged.connect(self._set_passes)
+        step("3. Nettoyer (supprime)", self.passes, self.btn_clean)
         lay.addLayout(steps)
         self._update_clean_button()
+
+    def _set_passes(self, _index: int) -> None:
+        self.settings.secure_passes = self.passes.currentData()
+        self.settings.save()
 
     def _populate(self) -> None:
         self.tree.blockSignals(True)
@@ -249,7 +265,7 @@ class CleanerPage(QWidget):
 
     def _busy(self, on: bool) -> None:
         self.btn_cancel.setVisible(on)
-        self.btn_scan.setEnabled(not on); self.tree.setEnabled(not on)
+        self.btn_scan.setEnabled(not on); self.tree.setEnabled(not on); self.passes.setEnabled(not on)
         self._update_clean_button(busy=on)
 
     # ------------------------------------------------------------- Analyse
@@ -353,7 +369,7 @@ class CleanerPage(QWidget):
         warns = [f"⚠ {self.rule_by_id[e.rule_id].label} : {self.rule_by_id[e.rule_id].warning}" for e in entries
                  if self.rule_by_id[e.rule_id].warning and not self.rule_by_id[e.rule_id].sensitive]
         if self.settings.secure_passes:
-            warns.append(f"Suppression sécurisée : {self.settings.secure_passes} passe(s) (plus lent).")
+            warns.append(f"Suppression sécurisée : {self.settings.secure_passes} passe(s). Plus lent, et sans garantie sur un SSD.")
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Warning)
         box.setWindowTitle("Confirmer le nettoyage")

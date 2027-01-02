@@ -248,6 +248,9 @@ class OptimizePage(_VolumesPage):
             "L'outil officiel de Windows (Optimize-Volume) choisit seul la bonne opération."))
         self.info = QLabel(); self.info.setWordWrap(True); lay.addWidget(self.info)
         self._build_table(lay, ["Opération"])
+        self.table.itemSelectionChanged.connect(self._update_go)
+        self.reason = QLabel(); self.reason.setObjectName("muted"); self.reason.setWordWrap(True)
+        self.reason.hide(); lay.addWidget(self.reason)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(140)
         lay.addWidget(self.log)
         row = QHBoxLayout()
@@ -262,6 +265,19 @@ class OptimizePage(_VolumesPage):
         if not is_admin:
             self.btn_go.setEnabled(False); self.btn_go.setToolTip("Nécessite les droits administrateur")
         self.is_admin = is_admin
+        self.busy = False
+
+    def _start_busy(self, on: bool) -> None:
+        self.busy = on
+        super()._start_busy(on)
+        self._update_go()
+
+    def _update_go(self) -> None:
+        """Bouton actif seulement si Windows sait optimiser le lecteur choisi ; sinon, la raison est affichée."""
+        v = self.selected_volume()
+        reason = disks.unsupported_reason(v) if v else ""
+        self.reason.setText(reason); self.reason.setVisible(bool(reason))
+        self.btn_go.setEnabled(self.is_admin and not self.busy and v is not None and not reason)
 
     def refresh(self) -> None:
         self.info.setText("Lecture des lecteurs…")
@@ -302,6 +318,8 @@ class OptimizePage(_VolumesPage):
         def done(code: int) -> None:
             self._start_busy(False)
             self.log.appendPlainText("Annulé." if code == -1 else "Terminé." if code == 0
+                                     else "Rien n'a été modifié : Windows ne prend pas en charge "
+                                          "l'optimisation de ce lecteur." if code == disks.NOT_SUPPORTED
                                      else f"Terminé avec le code {code}.")
             self.refresh()
 
@@ -325,7 +343,7 @@ class WipePage(_VolumesPage):
             "Effacement de l'espace libre",
             "Supprimer un fichier libère sa place sans effacer son contenu : un logiciel de récupération "
             "peut le retrouver. L'effacement de l'espace libre (outil officiel « cipher /w ») écrit trois "
-            "passes dans toute la place libre, ce qui rend irrécupérables les fichiers déjà supprimés. "
+            "passes (nombre fixé par Windows) dans toute la place libre, ce qui rend irrécupérables les fichiers déjà supprimés. "
             "Vos fichiers existants ne sont pas touchés. Utile avant de donner ou vendre un disque dur. "
             "Sur un SSD, c'est déconseillé : TRIM s'en charge déjà et l'effacement use le disque."))
         self._build_table(lay, ["Remarque"])

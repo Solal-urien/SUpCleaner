@@ -547,6 +547,31 @@ def test_optimize_page(ui, monkeypatch):
     assert page.log.toPlainText().endswith("Erreur : refusé") and page.btn_go.isEnabled()
 
 
+def test_optimize_page_refuses_a_fat32_usb_key(ui, monkeypatch):
+    from supcleaner.gui import system_pages
+    from supcleaner.system import disks
+    key = disks.Volume("E", "", "FAT32", 4, 2, "", "USB", True, False)
+    monkeypatch.setattr(disks, "volumes", lambda: volumes() + [key])
+    monkeypatch.setattr(disks, "trim_enabled", lambda: True)
+    monkeypatch.setattr(disks, "schedule", lambda: None)
+    page = ui.keep(system_pages.OptimizePage(True))
+    page.refresh()
+    assert page.btn_go.isEnabled() and page.reason.isHidden()
+    page.table.selectRow(texts(page.table).index("E:"))
+    assert not page.btn_go.isEnabled() and "FAT32" in page.reason.text() and not page.reason.isHidden()
+    page._start_busy(True); page._start_busy(False)
+    assert not page.btn_go.isEnabled()                             # la fin d'une opération ne le réactive pas
+    page.table.selectRow(texts(page.table).index("D:"))
+    assert page.btn_go.isEnabled() and page.reason.isHidden()
+    page._start_busy(True)
+    page.table.selectRow(texts(page.table).index("C: (Windows)"))
+    assert not page.btn_go.isEnabled()                             # une seule opération à la fois
+    page._start_busy(False)
+    monkeypatch.setattr(disks, "optimize", lambda *_a: disks.NOT_SUPPORTED)
+    page.btn_go.click()
+    assert page.log.toPlainText().endswith("l'optimisation de ce lecteur.")
+
+
 @pytest.mark.parametrize("letter, button, wiped", [("D", "Annuler", []), ("D", "Effacer", ["D"]), ("C", "Effacer quand même", ["C"])])
 def test_wipe_page_avoids_the_ssd_and_asks(ui, monkeypatch, letter, button, wiped):
     from supcleaner.gui import system_pages

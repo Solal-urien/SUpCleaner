@@ -17,7 +17,7 @@ def test_volumes_parse_and_actions():
     assert [x.letter for x in v] == ["C", "D", "E"]
     assert v[0].system and v[0].kind == "SSD" and disks.action_for(v[0]).startswith("TRIM")
     assert disks.action_for(v[1]) == "Défragmentation"
-    assert v[2].kind == "Type inconnu amovible" and disks.action_for(v[2]) == "Choisie par Windows"
+    assert v[2].kind == "Type inconnu amovible" and disks.action_for(v[2]) == "Aucune (non pris en charge)"
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -36,6 +36,16 @@ def test_schedule_never_run():
     assert s.enabled and s.last is None and s.next.year == 2026
     assert disks.parse_schedule({"State": "Disabled", "Last": "2026-12-01T00:00:00"}).enabled is False
     assert disks.parse_schedule(None) is None
+
+
+@pytest.mark.parametrize("fs, removable, ok", [
+    ("FAT32", True, False), ("FAT", True, False), ("exFAT", True, False), ("exFAT", False, False), ("", True, False),
+    ("FAT32", False, True), ("NTFS", True, True), ("NTFS", False, True), ("ReFS", False, True),
+])
+def test_unsupported_volumes(fs, removable, ok):
+    v = disks.Volume("D", "", fs, 10, 5, "", "USB", removable, False)
+    assert (disks.unsupported_reason(v) == "") is ok
+    assert disks.action_for(v) == ("Choisie par Windows" if ok else "Aucune (non pris en charge)")
 
 
 def test_optimize_args_reject_injection():

@@ -144,3 +144,24 @@ def test_rules_updated_in_the_background_never_erase_an_analysis(page):
     page.settings.winapp2_enabled = True
     page.offer_rules(rules)
     assert page.rules == rules and [i.text(0) for i in page._rule_items()] == ["Alpha"]
+
+
+def test_number_of_passes_is_chosen_next_to_the_clean_button(page, monkeypatch):
+    """Enregistré dès le choix, utilisé par le nettoyage, rappelé avant de supprimer et figé pendant le travail."""
+    from supcleaner.gui.cleaner_page import CleanerPage
+    assert page.passes.currentData() == page.settings.secure_passes == 0
+    page.passes.setCurrentIndex(page.passes.findData(3))
+    assert Settings.load().secure_passes == 3
+    again = CleanerPage(Settings.load(), page.history, True)
+    assert again.passes.currentData() == 3
+    again.close()
+
+    page.start_scan()
+    asked = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: asked.append(box.informativeText()) or 0)
+    page._confirm(list(page.entries.values()))
+    assert "3 passe(s)" in asked[0]
+    page._busy(True)
+    assert not page.passes.isEnabled()
+    page._busy(False)
+    assert page.passes.isEnabled()

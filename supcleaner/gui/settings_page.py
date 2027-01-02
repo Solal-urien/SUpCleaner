@@ -1,4 +1,4 @@
-"""Onglet Paramètres : suppression sécurisée (20), cookies à conserver (4), thème."""
+"""Onglet Paramètres : cookies à conserver (4), thème."""
 from __future__ import annotations
 
 import threading
@@ -62,21 +62,6 @@ class SettingsPage(QWidget):
         self.upd_btn = QPushButton("Vérifier maintenant"); self.upd_btn.clicked.connect(self._version_check)
         row.addWidget(self.upd_status, 1); row.addWidget(self.upd_btn)
         v.addLayout(row)
-        lay.addWidget(g)
-
-        # --- Suppression sécurisée
-        g = QGroupBox("Suppression sécurisée"); f = QFormLayout(g)
-        self.passes = QComboBox()
-        self.passes_values = [0, 1, 3, 7]
-        self.passes.addItems(["Normale (rapide)", "1 passe", "3 passes (DoD)", "7 passes"])
-        self.passes.setCurrentIndex(self.passes_values.index(self.s.secure_passes)
-                                    if self.s.secure_passes in self.passes_values else 0)
-        self.passes.currentIndexChanged.connect(lambda i: self._set("secure_passes", self.passes_values[i]))
-        f.addRow("Mode", self.passes)
-        note = QLabel("Sur un SSD, l'écrasement n'est pas garanti (le contrôleur répartit les écritures) "
-                      "et use inutilement le disque. Utile surtout sur disque dur ou clé USB.")
-        note.setWordWrap(True); note.setObjectName("muted")
-        f.addRow(note)
         lay.addWidget(g)
 
         # --- winapp2.ini
